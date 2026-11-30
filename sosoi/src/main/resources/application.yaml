@@ -4,7 +4,7 @@ spring:
   application:
     name: sosoi
   datasource:
-    url: jdbc:postgresql://localhost:5432/mydb_sosoi
+    url: jdbc:postgresql://localhost:5433/mydb_sosoi
     username: ${DB_USER}
     password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver

@@ -5,14 +5,18 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 public record TicketResponse(
-    UUID id,
+
+    // Group A: có sẵn trong CreateTicketRequest
     String shortDescription,
     String eat,
     String drink,
     Short feeling,
     LocalDate day,
+    UUID profileId,
+
+    // Group B: khôngc có trong request
+    UUID id,
     LocalDateTime createdAt,
     LocalDateTime updatedAt,
-    UUID profileId,
     Integer version) {
 }

@@ -179,3 +179,161 @@ sequenceDiagram
 ```
 
 </details>
+
+## Ngày 2: Entity Account, Profile, Ticket
+
+### 1. `@UniqueConstraint(name = "unique_profile_day", ...)` trong `Ticket`: ai thật sự chặn tạo trùng ngày? Xoá annotation rồi chạy lại app thì còn bị chặn không?
+
+Docs: [Defining Unique Constraints in JPA](https://www.baeldung.com/jpa-unique-constraints) · Từ khoá: `hibernate ddl-auto update unique constraint`, `postgres unique constraint`
+
+<details><summary>Đáp án</summary>
+
+- **Postgres** chặn, không phải Hibernate. Annotation chỉ là bản mô tả: lúc app khởi động, `ddl-auto: update` đọc nó và chạy một lần câu `ALTER TABLE ticket ADD CONSTRAINT unique_profile_day UNIQUE (profile_id, day)`.
+- Kiểm bằng `\d ticket`, phần `Indexes` có dòng `unique_profile_day`.
+- Xoá annotation rồi chạy lại thì **vẫn bị chặn**, vì `update` chỉ thêm, không bao giờ xoá. Constraint chỉ mất khi bảng bị tạo lại (xoá volume). Lúc đó code và DB lệch nhau mà không ai báo, nên Ngày 13 mới chuyển sang migration.
+- Dự án ở công ty thường không có annotation này: constraint nằm trong file migration (Flyway, Liquibase).
+
+Ví dụ đời thường: annotation là tờ giấy dặn thợ xây "cửa này phải có khoá". Thợ lắp khoá một lần. Sau đó anh xé tờ giấy đi thì khoá vẫn nằm trên cửa.
+
+```mermaid
+flowchart LR
+    A["@UniqueConstraint"] -->|app khởi động, ddl-auto| B[ALTER TABLE ... ADD CONSTRAINT]
+    B --> C[(Postgres giữ luật)]
+    D[App save] --> C
+    E[psql INSERT] --> C
+```
+
+</details>
+
+### 2. `Ticket` giữ `Profile profile` (object) chứ không giữ `UUID profileId`. Lúc `save()`, Hibernate ghi gì vào cột `profile_id`? Lấy object `Profile` từ một id bằng cách nào?
+
+Docs: [Accessing Data with JPA](https://spring.io/guides/gs/accessing-data-jpa) · Từ khoá: `jpa ManyToOne save foreign key`, `findById vs getReferenceById`
+
+<details><summary>Đáp án</summary>
+
+- Với `@ManyToOne`, Hibernate lấy `profile.getId()` để ghi vào cột `profile_id`. Không có field id riêng để gán, nên phải đưa cho nó một object `Profile`.
+- `profile` mà là `null` thì Postgres từ chối, vì cột `profile_id` là `NOT NULL`. DB chỉ **kiểm tra**, không tự điền.
+- Response DTO thì vẫn chỉ trả `profileId`, như vậy là đúng: Entity là chuyện bên trong, DTO là chuyện bên ngoài.
+
+| Cách | Dùng khi nào |
+| --- | --- |
+| `findById(id)`: chạy `SELECT`, trả `Optional` | Muốn chắc profile tồn tại, không có thì báo 404 |
+| `getReferenceById(id)`: không `SELECT`, trả object đại diện mang id | Tin chắc id có thật, muốn bớt một câu SQL; id sai thì FK chặn lúc `INSERT` |
+
+Ví dụ đời thường: gửi bưu kiện phải ghi người nhận. Bưu điện (DB) chỉ kiểm địa chỉ có thật không, không tự đoán gửi cho ai.
+
+```mermaid
+sequenceDiagram
+    participant S as TicketService
+    participant PR as ProfileRepository
+    participant TR as TicketRepository
+    participant DB as Postgres
+    S->>PR: findById(profileId)
+    PR->>DB: SELECT ... FROM profile
+    DB-->>S: Profile
+    S->>S: ticket.setProfile(profile)
+    S->>TR: save(ticket)
+    TR->>DB: INSERT ... profile_id = profile.getId()
+```
+
+</details>
+
+### 3. `INSERT` bằng tay trong `psql` thì đi thẳng vào DB, bỏ qua Hibernate. Luật nào vẫn áp dụng, luật nào mất?
+
+Docs: [PostgreSQL: Constraints](https://www.postgresql.org/docs/current/ddl-constraints.html) · Từ khoá: `hibernate CreationTimestamp vs database default`, `GenerationType UUID default value`
+
+<details><summary>Đáp án</summary>
+
+| Luật | Nằm ở đâu | `INSERT` trong `psql` |
+| --- | --- | --- |
+| `NOT NULL`, FK, `UNIQUE` | Trong Postgres | **Vẫn chặn** |
+| `@GeneratedValue` (sinh `id`) | Trong Hibernate (Java) | **Mất**: cột `id` không có default, phải tự ghi id (`gen_random_uuid()`) |
+| `@CreationTimestamp`, `@UpdateTimestamp` | Trong Hibernate | **Mất**: phải tự ghi `now()` |
+| `@Min`, `@Max`, `@NotNull` (validation) | Trong Java | **Mất** hoàn toàn |
+
+- Quy tắc nhớ: luật nào nằm trong **database** thì ai đi vào cũng phải theo. Luật nào nằm trong **Java** thì chỉ áp dụng cho ai đi qua app.
+- Vì vậy luật quan trọng (không trùng ngày, phải có chủ) nên đặt ở database, đừng chỉ đặt trong Java.
+
+Ví dụ đời thường: bảo vệ ở cổng công ty (Hibernate) kiểm thẻ nhân viên. Đi cửa sau (`psql`) thì không gặp bảo vệ, nhưng khoá cửa phòng (constraint DB) thì vẫn phải có chìa.
+
+```mermaid
+flowchart LR
+    A[App] --> H[Hibernate: id, timestamp, validation]
+    H --> DB[(Postgres: NOT NULL, FK, UNIQUE)]
+    P[psql] --> DB
+```
+
+</details>
+
+## Ngày 3: CRUD theo tầng
+
+### 1. `@RequiredArgsConstructor` sinh constructor nhận những field nào? Nó dựa vào chữ gì để chọn?
+
+Docs: [Lombok @RequiredArgsConstructor](https://projectlombok.org/features/constructor) · Từ khoá: `lombok RequiredArgsConstructor final fields`, `java final field must be initialized`
+
+<details><summary>Đáp án</summary>
+
+- Constructor nhận **mọi field `final` chưa có giá trị** (và field gắn `@lombok.NonNull`). Lombok chỉ nhìn chữ `final`, không nhìn `@NotNull` của validation.
+- Lý do: Java bắt field `final` phải có giá trị đúng một lần, ngay lúc tạo object. Constructor là chỗ duy nhất để gán.
+- Trong [TicketController.java:20](../../sosoi/src/main/java/com/example/sosoi/controllers/TicketController.java#L20), `ticketService` là `final`, nên constructor sinh ra là `TicketController(TicketService ticketService)`.
+
+Ví dụ đời thường: nhân viên mới (object) phải nhận đủ đồ nghề bắt buộc (field `final`) ngay ngày đầu, không nhận thì không được vào làm. Đồ không bắt buộc thì phát sau cũng được.
+
+```mermaid
+flowchart LR
+    A[Field có final] --> B[Lombok đưa vào constructor]
+    C[Field không final] --> D[Lombok bỏ qua]
+    B --> E[Spring thấy constructor cần TicketService, tự đưa bean vào]
+```
+
+</details>
+
+### 2. Bỏ chữ `final` ở `ticketService` thì app vẫn compile, vẫn chạy lên. Gọi `POST /tickets` thì chuyện gì xảy ra, vì sao?
+
+Docs: [Spring: Constructor-based Dependency Injection](https://docs.spring.io/spring-framework/reference/core/beans/dependencies/factory-collaborators.html) · Từ khoá: `spring constructor injection`, `NullPointerException injected field null`
+
+<details><summary>Đáp án</summary>
+
+- Không còn field `final`, Lombok sinh constructor **không tham số**.
+- Spring tạo `TicketController` bằng constructor đó, không có chỗ nào để đưa `TicketService` vào, nên `ticketService` giữ giá trị mặc định là `null`.
+- Gọi `POST`, tới `ticketService.createTicket(...)` thì ném **`NullPointerException`**, client nhận **500**.
+- Bẫy ở chỗ: lỗi không hiện lúc compile, cũng không hiện lúc khởi động, mà chỉ hiện khi có request. Có `final` thì lỗi bị bắt sớm, ngay lúc compile.
+
+Ví dụ đời thường: thuê thợ sửa ống nước nhưng quên đưa hộp đồ nghề. Thợ vẫn tới nhà (app chạy lên), tới lúc cần vặn ốc (gọi method) mới phát hiện tay không.
+
+```mermaid
+sequenceDiagram
+    participant C as curl
+    participant T as TicketController
+    C->>T: POST /tickets
+    T->>T: ticketService.createTicket(...)
+    Note over T: ticketService = null
+    T-->>C: 500 (NullPointerException)
+```
+
+</details>
+
+### 3. Controller cần Service. Có 3 cách để Spring đưa Service vào. Vì sao constructor injection được khuyên dùng?
+
+Docs: [Spring: Dependencies](https://docs.spring.io/spring-framework/reference/core/beans/dependencies/factory-collaborators.html) · Từ khoá: `constructor vs field vs setter injection`, `why field injection is not recommended`
+
+<details><summary>Đáp án</summary>
+
+| Cách | Dùng khi nào |
+| --- | --- |
+| Constructor injection (field `final` + constructor) | Mặc định. Thiếu dependency thì lỗi ngay khi tạo object, field không bị đổi sau đó, test thì `new TicketController(mockService)` được luôn |
+| Field injection (`@Autowired` gắn thẳng lên field) | Hay gặp trong code cũ. Không dùng `final` được, test phải nhờ Spring hoặc reflection |
+| Setter injection | Dependency không bắt buộc, có thể thay sau khi tạo |
+
+- Ngày 12 viết test với Mockito, anh sẽ thấy rõ lợi ích của constructor injection.
+
+Ví dụ đời thường: hợp đồng ghi rõ "phải có laptop mới nhận việc" (constructor) thì rõ ràng hơn "sẽ có người lén đặt laptop lên bàn sau" (field injection).
+
+```mermaid
+flowchart TD
+    A[Spring tạo TicketController] --> B{Cách inject}
+    B -->|Constructor| C[Đưa Service vào lúc tạo, thiếu thì lỗi ngay]
+    B -->|Field @Autowired| D[Tạo xong mới gán; tự new trong test thì field null]
+```
+
+</details>

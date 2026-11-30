@@ -24,7 +24,7 @@ Thường có 2 loại: `TicketRequest` (dữ liệu client gửi lên) và `Tic
 
 - `GET /tickets`: lấy danh sách.
 - `GET /tickets/{id}`: lấy một cái.
-- `POST /tickets`: tạo mới, trả 201.
+- `POST /tickets`: tạo mới, trả 201 (cách trả: §5).
 - `PUT /tickets/{id}`: cập nhật.
 - `DELETE /tickets/{id}`: xoá, trả 204.
 
@@ -42,3 +42,32 @@ Làm một endpoint:
 5. Mỗi field của Entity do ai lo: client gửi, server tự tính, hay DB/Hibernate tự sinh?
 6. Mỗi tầng đổi dữ liệu thế nào: DTO → Entity → lưu → Entity → Response DTO.
 7. Cái gì có thể sai (không thấy, trùng, sai dữ liệu)? Ghi ra trước, xử lý sau.
+
+## 5. Controller nhận dữ liệu và trả status
+
+### Dữ liệu vào từ 3 chỗ
+
+| Annotation | Lấy từ đâu | Ví dụ |
+| --- | --- | --- |
+| `@PathVariable` | Một đoạn trong đường dẫn | `id` trong `GET /tickets/{id}` |
+| `@RequestParam` | Query param sau dấu `?` | `from` trong `GET /tickets?from=2026-11-01` |
+| `@RequestBody` | Body JSON của request | `CreateTicketRequest` trong `POST /tickets` |
+
+Với `@RequestBody`, Spring dùng thư viện **Jackson** để đọc JSON rồi tạo ra record. Tên key trong JSON phải khớp với tên field của record (`shortDescription`, không phải `short_description`).
+
+Bẫy hay gặp: **quên `@RequestBody`** thì Spring **không báo lỗi**. Nó cố đọc từng field từ query param, không thấy nên để `null` hết. Thấy mọi field đều `null` thì kiểm tra annotation này trước.
+
+### Trả status khác 200
+
+Mặc định method trong `@RestController` chạy xong thì trả **200**. Muốn trả status khác:
+
+| Cách | Dùng khi nào |
+| --- | --- |
+| Gắn `@ResponseStatus(HttpStatus.CREATED)` lên method | Status luôn cố định, ví dụ `POST` lúc nào cũng 201, `DELETE` lúc nào cũng 204 |
+| Trả về `ResponseEntity<T>`, tự chọn status, header, body | Status thay đổi tuỳ trường hợp, hoặc cần thêm header (ví dụ `Location` trỏ tới tờ vừa tạo) |
+
+### Controller lấy Service bằng cách nào
+
+Không `new TicketService()`. Khai báo một field `private final TicketService ticketService;` và một constructor nhận nó vào, Spring sẽ tự đưa bean vào (constructor injection). Lombok `@RequiredArgsConstructor` sinh constructor đó giúp mình.
+
+Docs: [@RequestBody](https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-controller/ann-methods/requestbody.html) · [ResponseEntity](https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-controller/ann-methods/responseentity.html) · [Method arguments](https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-controller/ann-methods/arguments.html)

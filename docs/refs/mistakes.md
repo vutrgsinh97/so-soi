@@ -72,7 +72,7 @@ Ký hiệu: ✅ đã sửa · ⏳ chưa sửa
 
 ## English
 
-### 7. ⏳ Mục `Done` dùng động từ nguyên mẫu, chưa chia quá khứ
+### 7. ✅ Mục `Done` dùng động từ nguyên mẫu, chưa chia quá khứ
 
 - **Lỗi**: [log.md:10](../notes/log.md#L10) `insert data ... and use returning`.
 - **Vì sao không nên**: `Done` kể việc đã xong, nên động từ phải ở past simple. Nếu để nguyên mẫu, câu đọc ra giống một mệnh lệnh ("hãy insert"), người đọc dễ hiểu nhầm là việc còn phải làm. Giống tờ giấy dán tủ lạnh ghi "mua sữa": không biết là đã mua hay còn phải mua.
@@ -83,14 +83,50 @@ Ký hiệu: ✅ đã sửa · ⏳ chưa sửa
 | `Done` | past simple: `Inserted`, `Learned` |
 | `Next` | nguyên mẫu (mệnh lệnh): `Write`, `Add` |
 
-### 8. ⏳ Tự ghép tiền tố phủ định cho từ không có dạng đó
+### 8. ✅ Tự ghép tiền tố phủ định cho từ không có dạng đó
 
 - **Lỗi**: [log.md:14-15](../notes/log.md#L14-L15) dùng `unknow`, `un-catch`.
 - **Vì sao không nên**: tiếng Anh không cho gắn `un-` vào động từ nào cũng được. `unknow` là sai chính tả (chỉ có tính từ `unknown`), còn `un-catch` không phải là một từ. Giống tự chế từ "bất ăn" thay cho "không ăn".
 - **Cách thay thế**: muốn phủ định một hành động thì dùng `don't` / `didn't`: `I don't know ...`, `I didn't get ...`. Hoặc dùng tính từ có sẵn: `... is still unclear to me`.
 
-### 9. ⏳ Danh từ đếm được sau số nhiều chưa thêm `-s`
+### 9. ✅ Danh từ đếm được sau số nhiều chưa thêm `-s`
 
 - **Lỗi**: [log.md:12](../notes/log.md#L12) `5 api`.
 - **Vì sao không nên**: sau số lớn hơn 1 thì danh từ phải ở số nhiều. Viết tắt cũng vậy: `APIs`. Giống ghi "5 quả táo" mà lại vẽ ra có một quả.
 - **Cách thay thế**: `5 endpoints` hoặc `5 APIs`. Với Ngày 3 thì `endpoints` chính xác hơn, vì cả 5 cái đều thuộc một API `/tickets`.
+
+### 10. ✅ Sau `to` dùng dạng `-ing` thay vì động từ nguyên mẫu
+
+- **Lỗi**: [log.md:11](../notes/log.md#L11) `Need to mapping dto-entity`.
+- **Vì sao không nên**: sau `need to`, `want to`, `have to` luôn là động từ **nguyên mẫu**. Thêm `-ing` vào thì câu lủng củng, giống nói "cần phải đang ăn" thay vì "cần phải ăn".
+- **Cách thay thế**: `Need to map the DTO to the entity before save()`. Đây là bài học rút ra chứ không phải việc đã xong, nên có thể viết thành `Learned: map the DTO to an entity before save()`.
+
+| Cấu trúc | Ví dụ |
+| --- | --- |
+| `need to` + nguyên mẫu | `need to map` |
+| `before` + `-ing` | `before saving` |
+
+### 11. ⏳ Mục `Done` chỉ có cụm danh từ, thiếu động từ
+
+- **Lỗi**: [log.md:10](../notes/log.md#L10) `First POST endpoint with step-by-step`. Lần sửa 2026-11-30: đã thêm động từ (`Build ...`) nhưng chưa chia quá khứ (xem lỗi 7) và vẫn còn `with step-by-step`.
+- **Vì sao không nên**: không có động từ thì người đọc không biết anh đã **làm gì** với endpoint đó: viết, test hay chỉ đọc. `step-by-step` là tính từ/trạng từ, không đứng sau `with` như danh từ được. Giống ghi "bữa cơm, từng bước" mà không nói là đã nấu hay đã ăn.
+- **Cách thay thế**: bắt đầu bằng động từ past simple (xem lỗi 7): `Built my first POST endpoint step by step` hoặc `Wrote POST /tickets: controller, service, test with curl`.
+
+### 12. ✅ `myself` đặt sai chỗ làm đổi nghĩa câu
+
+- **Lỗi**: [log.md:14](../notes/log.md#L14) `Review myself 03-layers-dto.md`.
+- **Vì sao không nên**: `review myself` đọc ra là "tự xem xét bản thân mình", rồi `03-layers-dto.md` bị lơ lửng phía sau. Giống nói "tự soi mình cái gương" thay vì "tự soi gương".
+- **Cách thay thế**: `Re-read 03-layers-dto.md on my own` hoặc `Review 03-layers-dto.md by myself`. Ý "tự mình" đặt ở **cuối** câu.
+
+### 13. ✅ Sai chính tả do gõ nhanh, chưa soát lại
+
+- **Lỗi**: [log.md:16-17](../notes/log.md#L16-L17) `Chance` (đúng là `Change`), `Foggot` (đúng là `Forgot`).
+- **Vì sao không nên**: `chance` là một từ có thật, nghĩa là "cơ hội", nên spell-checker không báo, còn người đọc thì hiểu sai câu. Giống gõ nhầm "đổi port" thành "đói port".
+- **Cách thay thế**: trước khi lưu, đọc lại từng dòng một lần. Trong VS Code có thể cài extension Code Spell Checker để nó gạch chân từ lạ như `Foggot`.
+
+### 14. ✅ Câu thiếu chủ ngữ và động từ chia đúng, người đọc phải đoán ý
+
+- **Lỗi**: [log.md:18](../notes/log.md#L18) `take time in cli curl`.
+- **Vì sao không nên**: không rõ ai mất thời gian, mất vào việc gì, và đó là đã xảy ra hay đang xảy ra. Giống ghi "lâu ở chợ": không biết là đi lâu, chờ lâu hay tìm đồ lâu.
+- **Cách thay thế**: nói rõ **cái gì** tốn thời gian, động từ ở quá khứ: `Writing curl commands took me a long time` hoặc `Spent too long writing my first curl command`.
+
