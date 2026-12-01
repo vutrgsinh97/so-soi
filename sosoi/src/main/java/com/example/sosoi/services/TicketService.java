@@ -1,5 +1,7 @@
 package com.example.sosoi.services;
 
+import java.util.UUID;
+
 import org.springframework.stereotype.Service;
 
 import com.example.sosoi.dto.request.CreateTicketRequest;
@@ -18,14 +20,29 @@ public class TicketService {
   private final TicketRepository ticketRepository;
   private final ProfileRepository profileRepository;
 
-  
+  private TicketResponse toTicketResponse(Ticket ticket) {
+    TicketResponse ticketResponse = new TicketResponse(
+        ticket.getShortDescription(),
+        ticket.getEat(),
+        ticket.getDrink(),
+        ticket.getFeeling(),
+        ticket.getDay(),
+        ticket.getProfile().getId(),
+        ticket.getId(),
+        ticket.getCreatedAt(),
+        ticket.getUpdatedAt(),
+        ticket.getVersion());
+
+    return ticketResponse;
+  }
+
   public TicketResponse createTicket(CreateTicketRequest request) {
 
     // 1. Kiểm tra xem profile_id có tồn tại không? -> không thì không cho tạo
     Profile profile = profileRepository.findById(request.profileId())
-        .orElseThrow(() -> new RuntimeException("Profile not found")); // TODO ngày 11: Kiểm profile thuộc account đang login
+        .orElseThrow(() -> new RuntimeException("Profile not found"));
 
-    // 2. Kiểm tra xem day đã tồn tại trong profile_id chưa -> có rồi thì báo trùng // TODO ngày 5
+    // 2. Kiểm tra xem day đã tồn tại trong profile_id chưa -> có rồi thì báo trùng
 
     // 3. Tạo mới Ticket từ request
     Ticket ticket = new Ticket();
@@ -41,20 +58,18 @@ public class TicketService {
     Ticket savedTicket = ticketRepository.save(ticket);
 
     // 5. Trả về dạng TicketResponse từ object vừa save() (cần mapping cho đúng data)
-    TicketResponse ticketResponse = new  TicketResponse(
-      savedTicket.getShortDescription(),
-      savedTicket.getEat(),
-      savedTicket.getDrink(),
-      savedTicket.getFeeling(),
-      savedTicket.getDay(),
-      savedTicket.getProfile().getId(),
-      savedTicket.getId(),
-      savedTicket.getCreatedAt(),
-      savedTicket.getUpdatedAt(),
-      savedTicket.getVersion()
-    );
 
+    return toTicketResponse(savedTicket);
+  }
 
-    return ticketResponse;
+  public TicketResponse getTicketById(UUID id) {
+    // 1. Kiểm xem ticket_id có tồn tại không -> không return exception
+    Ticket targetTicket = ticketRepository.findById(id)
+        .orElseThrow(() -> new RuntimeException("Ticket not found"));
+
+    // 2. Nếu có tồn tại ticket_id -> map data ticket trả về thành ticketReponse
+
+    // 3. return về data mới vừa map ở step 2
+    return toTicketResponse(targetTicket);
   }
 }

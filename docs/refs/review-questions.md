@@ -337,3 +337,141 @@ flowchart TD
 ```
 
 </details>
+
+### 4. `getTicketById` gắn `@ResponseStatus(HttpStatus.FOUND)`. Gọi `curl -i` thì dòng đầu là gì? Frontend dùng `fetch` thì `res.ok` là `true` hay `false`?
+
+Docs: [MDN: HTTP response status codes](https://developer.mozilla.org/en-US/docs/Web/HTTP/Status) · Từ khoá: `302 Found meaning`, `fetch response.ok`
+
+<details><summary>Đáp án</summary>
+
+- Dòng đầu là `HTTP/1.1 302`. `FOUND` là tên của mã **302**, nhóm 3xx (redirect), không phải "tìm thấy dữ liệu".
+- `res.ok` chỉ `true` khi status nằm trong 200–299, nên ở đây là `false`. Frontend sẽ coi như lỗi.
+- `GET` thành công không cần annotation: Spring mặc định trả **200**.
+
+Ví dụ đời thường: hỏi thủ thư "có cuốn này không", thủ thư đưa sách nhưng miệng lại nói "sang thư viện khác mà mượn". Sách thì có, nhưng lời nói làm người hỏi hiểu sai.
+
+```mermaid
+flowchart LR
+    A[GET /tickets/id] --> B{Status}
+    B -->|200| C[res.ok = true, hiện tờ]
+    B -->|302| D[res.ok = false, frontend báo lỗi]
+```
+
+</details>
+
+### 5. `@PathVariable UUID id`: gọi `GET /tickets/abc` thì chuyện gì xảy ra? Code trong method có chạy không?
+
+Docs: [Spring: @PathVariable / Type Conversion](https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-controller/ann-methods/typeconversion.html) · Từ khoá: `MethodArgumentTypeMismatchException`, `spring path variable uuid invalid`
+
+<details><summary>Đáp án</summary>
+
+- Spring phải đổi chuỗi `"abc"` thành `UUID` **trước** khi gọi method. Đổi không được thì ném `MethodArgumentTypeMismatchException`.
+- Spring Boot mặc định trả **400 Bad Request**. Method `getTicketById` **không chạy**, Service cũng không bị gọi.
+- Đây là lợi ích của việc khai đúng kiểu `UUID` thay vì `String`: rác bị chặn ngay ở cửa.
+
+Ví dụ đời thường: bảo vệ toà nhà thấy thẻ ra vào sai định dạng thì chặn ở cổng, không cần gọi lên phòng hỏi.
+
+```mermaid
+sequenceDiagram
+    participant C as curl
+    participant S as Spring
+    participant T as TicketController
+    C->>S: GET /tickets/abc
+    S->>S: đổi "abc" sang UUID: lỗi
+    S-->>C: 400 Bad Request
+    Note over T: không được gọi
+```
+
+</details>
+
+### 6. Service tìm tờ bằng `ticketRepository.findById(id)`. Nó trả kiểu gì? Id không có trong database thì nên trả status nào, và với code hiện tại (`orElseThrow(RuntimeException)` như POST) thì client nhận status nào?
+
+Docs: [Spring Data: CrudRepository.findById](https://docs.spring.io/spring-data/commons/docs/current/api/org/springframework/data/repository/CrudRepository.html#findById(ID)) · Từ khoá: `java Optional orElseThrow`, `spring 404 not found exception`
+
+<details><summary>Đáp án</summary>
+
+- `findById` trả `Optional<Ticket>`: một cái hộp có thể rỗng. Phải mở hộp (`orElseThrow`, `map`...) mới lấy được `Ticket`.
+- Không có tờ thì đúng ra là **404 Not Found**.
+- Nếu ném `RuntimeException` trơn thì Spring không biết nghĩa của lỗi, trả **500**. Ngày 4 anh làm exception riêng + `@RestControllerAdvice` để đổi thành 404.
+
+Ví dụ đời thường: hỏi mã đơn hàng không có, nhân viên nên nói "không có đơn này" (404), chứ không phải "hệ thống hỏng rồi" (500).
+
+```mermaid
+flowchart TD
+    A["findById(id)"] --> B{Optional rỗng?}
+    B -->|Không| C[Map sang TicketResponse, 200]
+    B -->|Có| D[Ném exception]
+    D --> E{Exception loại gì?}
+    E -->|RuntimeException trơn| F[500, hiện tại]
+    E -->|NotFound + advice| G[404, Ngày 4]
+```
+
+</details>
+
+### 7. Trong `toTicketResponse`, lỡ tay đổi chỗ `ticket.getEat()` và `ticket.getDrink()`. Compiler có báo lỗi không? Trước khi tách hàm thì lỗi kiểu này phải soát ở mấy chỗ, giờ còn mấy?
+
+Docs: [Java: Record Classes](https://docs.oracle.com/en/java/javase/21/language/records.html) · Từ khoá: `java record canonical constructor order`, `DTO mapper method`
+
+<details><summary>Đáp án</summary>
+
+- **Không báo**. `eat` và `drink` cùng kiểu `String`, constructor của `record` chỉ nhìn **thứ tự** và **kiểu**, không nhìn tên. App chạy bình thường, chỉ có JSON trả ra bị tráo: món ăn nằm ở ô đồ uống.
+- Trước khi tách: mỗi endpoint một khối `new TicketResponse(...)`, POST + GET + PUT + list là 4 chỗ phải soát. Giờ chỉ còn **1 chỗ**: sai thì sai đồng loạt, nhưng sửa một lần là xong, và test một endpoint là phát hiện được.
+- Đây là lý do nên tách mapping: không phải để code ngắn hơn, mà để **một sự thật chỉ nằm một chỗ**.
+
+Ví dụ đời thường: công thức pha cà phê chép tay ra 4 tờ giấy. Sửa công thức mà quên một tờ thì một quầy pha sai. Dán một tờ duy nhất lên tường thì ai cũng đọc cùng một bản.
+
+```mermaid
+flowchart LR
+    P[createTicket] --> M[toTicketResponse]
+    G[getTicketById] --> M
+    U[updateTicket, sắp làm] --> M
+    M --> R[TicketResponse]
+```
+
+</details>
+
+### 8. `toTicketResponse` là `private` trong `TicketService`. Có những chỗ nào khác để đặt hàm mapping, và khi nào chọn chỗ nào?
+
+Docs: [Baeldung: Entity To DTO Conversion](https://www.baeldung.com/entity-to-and-from-dto-for-a-java-spring-application) · Từ khoá: `static factory method from entity`, `MapStruct`
+
+<details><summary>Đáp án</summary>
+
+| Cách | Dùng khi nào |
+| --- | --- |
+| `private` method trong Service (như anh làm) | Chỉ một Service cần. Đơn giản, đủ cho Ngày 3 |
+| Static method trong DTO: `TicketResponse.from(ticket)` | Nhiều Service cùng cần, muốn mapping nằm cạnh định nghĩa DTO |
+| Class mapper riêng (tự viết hoặc MapStruct) | Project lớn, nhiều DTO, nhiều chiều map |
+
+- Không có cách "đúng duy nhất". Chuyển chỗ khi thấy **chỗ thứ hai** cần dùng, đừng làm sẵn từ đầu.
+
+Ví dụ đời thường: chìa khoá xe máy để trong túi mình (private) khi chỉ mình đi. Cả nhà cùng đi thì treo lên móc cạnh cửa (static trong DTO). Công ty có đội xe thì có phòng quản lý chìa (mapper riêng).
+
+```mermaid
+flowchart TD
+    A{Bao nhiêu chỗ cần map Ticket?} -->|1 Service| B[private trong Service]
+    A -->|Nhiều Service| C[TicketResponse.from]
+    A -->|Rất nhiều DTO| D[Mapper class / MapStruct]
+```
+
+</details>
+
+### 9. Comment của anh ghi "chưa tính tới authenticate". Hiện tại ai biết `id` của một tờ là đọc được tờ đó. Ngày 11, gọi `GET /tickets/{id}` với tờ của **người khác** thì nên trả 403 hay 404? Vì sao?
+
+Docs: [OWASP: Insecure Direct Object Reference](https://cheatsheetseries.owasp.org/cheatsheets/Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet.html) · Từ khoá: `IDOR`, `403 vs 404 resource enumeration`
+
+<details><summary>Đáp án</summary>
+
+- Trả **404**. Trả 403 nghĩa là ngầm nói "tờ này **có tồn tại**, chỉ là anh không được xem". Kẻ xấu thử nhiều id sẽ biết id nào có thật.
+- Cách làm hay gặp: tìm theo **cả hai** điều kiện, `id` và `profile` thuộc account đang đăng nhập. Không khớp thì coi như không có, ra cùng một lỗi 404 như id không tồn tại.
+- Lỗi đọc được dữ liệu người khác chỉ bằng cách đổi id có tên riêng: **IDOR**. Đây là thứ anh cần soi kỹ khi review code của thợ.
+
+Ví dụ đời thường: hỏi lễ tân khách sạn "phòng 305 có ai ở không". Lễ tân đúng mực trả lời "tôi không có thông tin", chứ không nói "có người nhưng anh không được lên".
+
+```mermaid
+flowchart TD
+    A["GET /tickets/id + token"] --> B{Tìm theo id VÀ profile của mình}
+    B -->|Có| C[200]
+    B -->|Không có, hoặc của người khác| D[404, cùng một câu trả lời]
+```
+
+</details>

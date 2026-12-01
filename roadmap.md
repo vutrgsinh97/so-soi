@@ -29,11 +29,16 @@ Mục tiêu: đọc hiểu file của thợ, và tự viết handoff cho thợ �
 
 ### Terminal thay cho GUI
 
-- Git, Docker, Postgres, gọi API: **chỉ dùng terminal**. Không mở Docker Desktop, không dùng nút Git trong IDE, không dùng Postman.
+- Git, Docker, Postgres: **chỉ dùng terminal**. Không mở Docker Desktop, không dùng nút Git trong IDE.
   - Git: `git status`, `git add -p`, `git commit`, `git log --oneline`, `git diff`
   - Docker: `docker compose up -d`, `ps`, `logs -f`, `exec`, `down`
   - Postgres: `psql`, `\dt`, `\d`, `\q`
-  - API: `curl` (kèm `-i` để xem status, `-H` để gửi header, `-d` để gửi body)
+- Gọi API: dùng **Postman**, học luôn thao tác: [10 §4](docs/refs/10-java-http-basics.md#4-postman)
+  - Collection "Sổ Sói", lưu mỗi request một lần để chạy lại
+  - Environment có biến `baseUrl` (`{{baseUrl}}/tickets`)
+  - Body → raw → JSON; tab Headers (Ngày 11 gửi `Authorization`)
+  - Đọc Status trước, rồi mới đọc body
+  - Vẫn cần **đọc hiểu** lệnh `curl` (report của thợ, docs hay dùng): [10 §3](docs/refs/10-java-http-basics.md#3-curl)
 - Gặp lệnh mới thì tự ghi vào `docs/notes/terminal.md`: lệnh, nó làm gì, một ví dụ. Sổ tay của chính anh, không chép của ai.
 - Lỗi thì đọc thông báo lỗi trong terminal trước, rồi mới hỏi.
 
@@ -90,7 +95,7 @@ Docs:
 
 - Class, object, annotation, `@GetMapping` là gì: [10 §1](docs/refs/10-java-http-basics.md#1-java)
 - Spring Boot khởi động và nhận request thế nào: [01 §1](docs/refs/01-spring-boot-basics.md#1-spring-boot-chạy-thế-nào)
-- Request, JSON, status code, `curl -i`: [10 §2](docs/refs/10-java-http-basics.md#2-http)
+- Request, JSON, status code: [10 §2](docs/refs/10-java-http-basics.md#2-http); gửi request bằng Postman: [10 §4](docs/refs/10-java-http-basics.md#4-postman)
 - Docker Compose, volume, vào `psql`: [09 (cả file)](docs/refs/09-terminal-docker-sql.md)
 
 - [x] `git init` ngay từ đầu, commit đầu tiên chỉ có project rỗng
@@ -133,7 +138,7 @@ Docs:
 - Controller, Service, Repository làm việc gì: [03 §1](docs/refs/03-layers-dto.md#1-ba-tầng)
 - Method và status REST: `POST` trả 201, `DELETE` trả 204: [03 §3](docs/refs/03-layers-dto.md#3-quy-ước-rest-cơ-bản)
 - Interface, `Optional`, `record`: [10 §1](docs/refs/10-java-http-basics.md#1-java)
-- Thử API bằng `curl -X`, `-H`, `-d`: [10 §3](docs/refs/10-java-http-basics.md#3-curl)
+- Thử API bằng Postman: chọn method, Headers, Body JSON: [10 §4](docs/refs/10-java-http-basics.md#4-postman)
 
 - [x] Tách Controller, Service, Repository
 - [ ] 5 endpoint: `GET /tickets`, `GET /tickets/{id}`, `POST /tickets`, `PUT /tickets/{id}`, `DELETE /tickets/{id}`
@@ -259,7 +264,7 @@ Docs:
 - Spring Security: Filter, `SecurityFilterChain`: [06 §1](docs/refs/06-security-jwt.md#1-spring-security-hoạt-động-thế-nào)
 - BCrypt, salt, `matches`: [06 §2](docs/refs/06-security-jwt.md#2-mã-hoá-mật-khẩu-bằng-bcrypt)
 - Nhiều thao tác cùng thành công hoặc cùng huỷ (transaction): [09 §3](docs/refs/09-terminal-docker-sql.md#3-sql-cơ-bản)
-- Gửi body JSON và đọc status 409 bằng `curl`: [10 §3](docs/refs/10-java-http-basics.md#3-curl)
+- Gửi body JSON và đọc status 409 bằng Postman: [10 §4](docs/refs/10-java-http-basics.md#4-postman)
 
 - [ ] `POST /auth/register`: tạo `Account` cùng profile đầu tiên, trong **một transaction**
 - [ ] Mã hoá mật khẩu bằng BCrypt, lưu vào `password_hash`
@@ -279,7 +284,7 @@ Docs:
 - Authentication khác Authorization: [06 §1](docs/refs/06-security-jwt.md#1-spring-security-hoạt-động-thế-nào)
 - JWT: ba phần, claim, luồng đăng nhập: [06 §3](docs/refs/06-security-jwt.md#3-jwt)
 - Header `Authorization: Bearer <token>`: [10 §2](docs/refs/10-java-http-basics.md#2-http)
-- Gửi header bằng `curl -H`: [10 §3](docs/refs/10-java-http-basics.md#3-curl)
+- Gửi header `Authorization` bằng Postman: [10 §4](docs/refs/10-java-http-basics.md#4-postman)
 
 - [ ] `POST /auth/login` trả access token (token mang `account_id`)
 - [ ] Chốt trước khi code: request đang làm cho profile nào? Ví dụ đường dẫn `/profiles/{profileId}/tickets`, hoặc header riêng. Ghi lý do vào note

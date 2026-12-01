@@ -117,9 +117,36 @@ curl -i -X POST http://localhost:8080/books -H "Content-Type: application/json" 
 
 Đọc dòng đầu của kết quả (ví dụ `HTTP/1.1 201`) để biết status trước khi đọc body.
 
-## 4. Link
+## 4. Postman
+
+Postman là app gửi request HTTP có giao diện. Làm cùng việc với `curl`, nhưng lưu lại được request để chạy lại.
+
+| Thao tác | Làm ở đâu |
+| --- | --- |
+| Tạo **collection** (thư mục chứa request), ví dụ "Books" | Sidebar → Collections → `+` |
+| Tạo **environment** với biến `baseUrl` = `http://localhost:8080` | Sidebar → Environments; chọn environment ở góc trên bên phải |
+| Dùng biến trong URL | `{{baseUrl}}/books/1` |
+| Chọn method | Ô bên trái thanh URL (`GET`, `POST`, `PUT`, `DELETE`) |
+| Gửi body JSON | Tab Body → raw → chọn JSON (Postman tự thêm `Content-Type: application/json`) |
+| Thêm header | Tab Headers, ví dụ `Authorization` = `Bearer <token>` |
+| Đọc kết quả | Góc phải phía trên khung response: **Status**, thời gian, kích thước; dưới là Body và Headers |
+| Lưu request | `Ctrl/Cmd + S`, đặt tên theo endpoint, ví dụ `POST /books` |
+
+Ví dụ: tạo sách
+
+- Method `POST`, URL `{{baseUrl}}/books`
+- Body → raw → JSON: `{"title": "Sách A", "pages": 120}`
+- Gửi, thấy Status `201 Created` và body có `id` mới
+
+So với `curl` ở §3: cùng một request, `-X POST` là ô method, `-H` là tab Headers, `-d` là tab Body, `-i` là phần Status và Headers của response.
+
+Mẹo: Postman có nút **Code** (`</>`) để xem request hiện tại dưới dạng lệnh `curl`. Dùng nó để tập đọc `curl`.
+
+## 5. Link
 
 - [Java tutorial (dev.java)](https://dev.java/learn/)
 - [MDN: HTTP overview](https://developer.mozilla.org/en-US/docs/Web/HTTP/Overview)
 - [MDN: HTTP status codes](https://developer.mozilla.org/en-US/docs/Web/HTTP/Status)
 - [curl man page](https://curl.se/docs/manpage.html)
+- [Postman: Send your first request](https://learning.postman.com/docs/getting-started/first-steps/sending-the-first-request/)
+- [Postman: Variables](https://learning.postman.com/docs/sending-requests/variables/variables/)

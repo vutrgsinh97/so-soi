@@ -14,7 +14,7 @@ Kiến thức tra cứu, do Claude soạn. Anh đọc, không cần sửa.
 | [07-testing.md](07-testing.md) | Mockito, `@WebMvcTest`, Testcontainers | Ngày 12 |
 | [08-flyway-docker.md](08-flyway-docker.md) | Flyway, profile, logging, Docker, Swagger | Ngày 13, 14 |
 | [09-terminal-docker-sql.md](09-terminal-docker-sql.md) | Lệnh Docker Compose, psql, SQL cơ bản | Ngày 1, 2, 5, 6, 9 |
-| [10-java-http-basics.md](10-java-http-basics.md) | Java cơ bản, HTTP, curl | Ngày 1–6, 10–12 |
+| [10-java-http-basics.md](10-java-http-basics.md) | Java cơ bản, HTTP, curl, Postman | Ngày 1–6, 10–12 |
 | [mistakes.md](mistakes.md) | Lỗi hay gặp, ghi sau mỗi lần review | mọi ngày |
 | [review-questions.md](review-questions.md) | Câu hỏi ôn tập, ghi sau mỗi lần review | mọi ngày |
 

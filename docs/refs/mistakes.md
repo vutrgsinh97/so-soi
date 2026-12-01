@@ -70,6 +70,53 @@ Ký hiệu: ✅ đã sửa · ⏳ chưa sửa
 - **Vì sao không nên**: người đọc (hay thợ) tìm chỗ xử lý `/ping` sẽ không nghĩ tới `Greeting`. Giống dán nhãn "muối" lên hũ đường.
 - **Cách thay thế**: `PingController` hoặc `HealthController`. Nhớ đổi cả tên file.
 
+## Ngày 3
+
+### 15. ✅ `GET` thành công lại trả `302 Found`
+
+- **Lỗi**: [TicketController.java:46](../../sosoi/src/main/java/com/example/sosoi/controllers/TicketController.java#L46) `@ResponseStatus(HttpStatus.FOUND)`. `FOUND` nghe như "tìm thấy", nhưng thật ra là **302**, mã của redirect: "thứ anh cần nằm ở chỗ khác, đi tới `Location`".
+- **Vì sao không nên**: client tưởng phải chuyển hướng. Frontend viết `if (!res.ok) throw ...` sẽ coi là lỗi, vì `res.ok` chỉ đúng với 200–299. Giống hỏi "có hàng không", người bán đáp "có" nhưng lại chỉ tay sang tiệm bên cạnh.
+- **Cách thay thế**:
+
+| Cách | Dùng khi nào |
+| --- | --- |
+| Bỏ hẳn `@ResponseStatus`, Spring mặc định trả **200 OK** | `GET`, `PUT` thành công, có body trả về |
+| `@ResponseStatus(HttpStatus.CREATED)` | `POST` tạo mới (như anh đã làm) |
+| `@ResponseStatus(HttpStatus.NO_CONTENT)` | `DELETE` thành công, không có body |
+
+- Docs: [MDN: 302 Found](https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/302) · [MDN: 200 OK](https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/200)
+
+> Lần sửa 1: anh trả lời đúng "mặc định 200", nhưng dòng `@ResponseStatus(HttpStatus.FOUND)` vẫn còn, giờ ở [TicketController.java:55](../../sosoi/src/main/java/com/example/sosoi/controllers/TicketController.java#L55).
+
+### 16. ✅ Nhờ review khi code chưa compile
+
+- **Lỗi**: [TicketController.java:49](../../sosoi/src/main/java/com/example/sosoi/controllers/TicketController.java#L49) `return null` thiếu dấu `;`. App không build được.
+- **Vì sao không nên**: lỗi cú pháp thì compiler chỉ ra nhanh và chính xác hơn người review. Giống nộp bài khi chưa đọc lại một lượt: người chấm mất thời gian vào lỗi chính tả thay vì ý chính.
+- **Cách thay thế**: trước khi nhờ review, chạy `./mvnw -q compile` (hoặc xem tab Problems trong VS Code). Hết đỏ rồi mới gửi.
+
+### 17. ✅ Formatter tự ngắt dòng làm hỏng comment
+
+- **Lỗi**: [TicketService.java:43-47](../../sosoi/src/main/java/com/example/sosoi/services/TicketService.java#L43-L47). Comment dài quá giới hạn dòng, formatter ngắt ra: chữ `login` rơi xuống một dòng riêng lệch tận cột 70, và `// TODO ngày 5` thành `// // TODO ngày 5`.
+- **Vì sao không nên**: `// // TODO` nhiều công cụ không còn nhận là TODO nữa, dễ bị sót. Giống ghi chú dán tủ lạnh bị gấp đôi: vẫn còn đó nhưng không ai đọc được.
+- **Cách thay thế**:
+
+| Cách | Dùng khi nào |
+| --- | --- |
+| Đưa comment lên dòng riêng **phía trên** code, ngắn gọn | Mặc định cho TODO, ghi chú dài |
+| Rút gọn: `// TODO Ngày 11: check owner` | Muốn giữ cuối dòng |
+
+- Sau khi format, nhìn lại `git diff` một lượt trước khi commit.
+
+> Lần sửa 1: anh chọn xoá hẳn 2 TODO (roadmap đã ghi việc của Ngày 5, 11). Gọn, không còn comment hỏng.
+
+### 18. ⏳ Comment hứa 404 nhưng code đang ra 500
+
+- **Lỗi**: [TicketController.java:48](../../sosoi/src/main/java/com/example/sosoi/controllers/TicketController.java#L48) ghi "không có tờ thì báo NOT_FOUND", còn [TicketService.java:71](../../sosoi/src/main/java/com/example/sosoi/services/TicketService.java#L71) ném `RuntimeException` trơn, client nhận **500**.
+- **Vì sao không nên**: người đọc tin comment, không chạy thử, sẽ hiểu sai. Giống biển "còn chỗ đỗ xe" mà bãi đã đầy.
+- **Cách thay thế**: giữ code như hiện tại (đúng tiến độ), nhưng thêm `// TODO Ngày 4: 404` cạnh `orElseThrow`, hoặc sửa comment thành "hiện trả 500, Ngày 4 đổi sang 404".
+
+> Ghi chú 2026-12-01: anh chọn không thêm TODO. Comment giữ như mô tả mục tiêu; lỗi này tự hết khi Ngày 4 làm 404.
+
 ## English
 
 ### 7. ✅ Mục `Done` dùng động từ nguyên mẫu, chưa chia quá khứ
