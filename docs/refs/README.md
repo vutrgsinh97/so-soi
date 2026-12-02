@@ -7,14 +7,14 @@ Kiến thức tra cứu, do Claude soạn. Anh đọc, không cần sửa.
 | [00-data-modeling.md](00-data-modeling.md) | Thiết kế dữ liệu, kiểu dữ liệu, constraint, ERD Mermaid | Ngày 0 |
 | [01-spring-boot-basics.md](01-spring-boot-basics.md) | Spring Boot chạy thế nào, Lombok, Maven | Ngày 1 |
 | [02-jpa-persistence.md](02-jpa-persistence.md) | JPA, Entity, Repository, timestamp, `@Version`, unique tổ hợp | Ngày 2, 5 |
-| [03-layers-dto.md](03-layers-dto.md) | Controller/Service/Repository, DTO, REST, tự hỏi trước khi làm endpoint, nhận body và trả status | Ngày 3 |
+| [03-layers-dto.md](03-layers-dto.md) | Controller/Service/Repository, DTO, REST, tự hỏi trước khi làm endpoint, nhận body và trả status, lớp bọc response chung | Ngày 3 |
 | [04-validation-errors.md](04-validation-errors.md) | Validation, `@RestControllerAdvice` | Ngày 4 |
 | [05-pagination-relations.md](05-pagination-relations.md) | Phân trang, quan hệ bảng, N+1 | Ngày 6, 8 |
 | [06-security-jwt.md](06-security-jwt.md) | Spring Security, BCrypt, JWT, phân quyền | Ngày 10, 11 |
 | [07-testing.md](07-testing.md) | Mockito, `@WebMvcTest`, Testcontainers | Ngày 12 |
 | [08-flyway-docker.md](08-flyway-docker.md) | Flyway, profile, logging, Docker, Swagger | Ngày 13, 14 |
 | [09-terminal-docker-sql.md](09-terminal-docker-sql.md) | Lệnh Docker Compose, psql, SQL cơ bản | Ngày 1, 2, 5, 6, 9 |
-| [10-java-http-basics.md](10-java-http-basics.md) | Java cơ bản, HTTP, curl, Postman | Ngày 1–6, 10–12 |
+| [10-java-http-basics.md](10-java-http-basics.md) | Java cơ bản (kèm so sánh TypeScript: Optional, stream, generics), HTTP, curl, Postman | Ngày 1–6, 10–12 |
 | [mistakes.md](mistakes.md) | Lỗi hay gặp, ghi sau mỗi lần review | mọi ngày |
 | [review-questions.md](review-questions.md) | Câu hỏi ôn tập, ghi sau mỗi lần review | mọi ngày |
 

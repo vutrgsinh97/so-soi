@@ -71,3 +71,17 @@ Mặc định method trong `@RestController` chạy xong thì trả **200**. Mu�
 Không `new TicketService()`. Khai báo một field `private final TicketService ticketService;` và một constructor nhận nó vào, Spring sẽ tự đưa bean vào (constructor injection). Lombok `@RequiredArgsConstructor` sinh constructor đó giúp mình.
 
 Docs: [@RequestBody](https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-controller/ann-methods/requestbody.html) · [ResponseEntity](https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-controller/ann-methods/responseentity.html) · [Method arguments](https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-controller/ann-methods/arguments.html)
+
+## 6. Lớp bọc response chung (envelope)
+
+Anh đã chốt (2026-12-01): mọi API trả cùng một dạng, ví dụ `{ success, code, message, data }`, để FE cấu hình axios một chỗ.
+
+**Luật giữ nguyên:** có lớp bọc rồi, **HTTP status vẫn phải đúng**. Không thấy tờ thì status 404 kèm `success: false`, không trả 200 rồi ghi lỗi trong body. Postman, browser, cache và axios đều đọc status trước.
+
+**Tự hỏi trước khi thiết kế** (anh trả lời, chưa có đáp án ở đây):
+
+1. **`code`** là HTTP status (200, 404) hay mã riêng của app (ví dụ `TICKET_NOT_FOUND`)? Nếu là HTTP status thì nó có trùng với status thật không? `success` có suy ra được từ status không?
+2. **Một class cho mọi kiểu `data`:** lúc `data` là một `TicketResponse`, lúc là `List<TicketResponse>`. Làm sao một class dùng được cho cả hai? Xem "Tự viết class generic" ở [10 §1](10-java-http-basics.md#1-java).
+3. **Bọc ở tầng nào:** controller hay service? Service có nên biết gì về HTTP không? Xem lại việc của từng tầng ở [§1](#1-ba-tầng).
+
+Ca lỗi (404, 400, 409) sẽ dùng lại chính lớp bọc này ở Ngày 4, qua `GlobalExceptionHandler`: [04 §2](04-validation-errors.md#2-xử-lý-lỗi-tập-trung).

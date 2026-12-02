@@ -475,3 +475,317 @@ flowchart TD
 ```
 
 </details>
+
+### 10. Body có `status`, method `POST` lại có `@ResponseStatus(CREATED)`. Nếu controller lỡ tạo lớp bọc với `status` là 200 cho `POST`, Postman thấy gì? Làm sao để hai con số này không bao giờ lệch nhau?
+
+Docs: [ResponseEntity](https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-controller/ann-methods/responseentity.html) · Từ khoá: `single source of truth`, `static factory method`
+
+<details><summary>Đáp án</summary>
+
+- Postman hiện HTTP status **201** (từ annotation), nhưng body ghi `"status": 200`. Hai nguồn nói hai điều khác nhau. FE đọc body thì thấy 200, axios đọc status thật thì thấy 201. Lệch kiểu này rất khó tìm.
+- Nguyên nhân: cùng một con số được **gõ tay ở hai chỗ**.
+- Cách sửa: cho con số chỉ có **một nguồn**. Ví dụ dùng `ResponseEntity` và lấy cùng một biến `HttpStatus` cho cả status thật lẫn body. Hoặc viết sẵn vài method tạo lớp bọc (như `created(data)`, `ok(data)`) để con số được điền ở một chỗ duy nhất.
+
+Ví dụ đời thường: hoá đơn ghi tổng 200 nghìn, máy quẹt thẻ lại trừ 201 nghìn. Khách tin cái nào?
+
+```mermaid
+flowchart LR
+    A["@ResponseStatus(CREATED)"] --> H[HTTP status: 201]
+    B["status gõ tay: 200"] --> J[Body: status 200]
+    H --> X{Lệch nhau}
+    J --> X
+```
+
+</details>
+
+### 11. Anh đổi tên class thành `ApiResponse` nhưng quên đổi tên file `apiResponse.java`. Chuyện gì xảy ra? Trên macOS còn bẫy gì nữa khi đổi tên file chỉ khác chữ hoa/thường?
+
+Docs: [Java Language Spec §7.6](https://docs.oracle.com/javase/specs/jls/se21/html/jls-7.html#jls-7.6) · Từ khoá: `git mv case sensitive macOS`
+
+<details><summary>Đáp án</summary>
+
+- **Compile lỗi**: class `public` phải nằm trong file trùng tên, ví dụ `ApiResponse` phải ở `ApiResponse.java`. Compiler báo đại ý "class ApiResponse is public, should be declared in a file named ApiResponse.java".
+- Bẫy macOS: ổ đĩa mặc định **không phân biệt hoa thường**. Đổi tên file trong Finder, git có thể không thấy thay đổi. Trên máy anh vẫn build được, nhưng CI chạy Linux (phân biệt hoa thường, Ngày 25) sẽ không tìm thấy file.
+- Cách an toàn: `git mv apiResponse.java ApiResponse.java`, hoặc đổi tên bằng chức năng Rename của IDE.
+
+Ví dụ đời thường: hồ sơ ghi tên "Nguyễn Văn A", thẻ căn cước ghi "Nguyễn Văn Á". Ở quê thì bỏ qua được, ra sân bay thì bị chặn.
+
+```mermaid
+flowchart TD
+    A[Đổi tên class] --> B{Tên file khớp?}
+    B -->|Không| C[Compile lỗi]
+    B -->|Chỉ đổi hoa thường trên macOS| D{git có thấy?}
+    D -->|Không| E[Máy mình chạy, CI Linux hỏng]
+    D -->|Dùng git mv| F[OK mọi nơi]
+```
+
+</details>
+
+### 12. Vì sao dùng `ApiResponse<T>` thay vì cho `data` kiểu `Object`? JSON trả ra có khác gì không?
+
+Docs: [Generics (dev.java)](https://dev.java/learn/generics/) · Từ khoá: `type safety`, `ClassCastException`
+
+<details><summary>Đáp án</summary>
+
+- JSON trả ra **giống hệt nhau**. Jackson nhìn object thật lúc chạy, không quan tâm kiểu khai báo.
+- Khác biệt nằm ở **code Java**: với `<T>`, compiler biết `data` là `List<TicketResponse>` hay `TicketResponse`. Gán nhầm kiểu thì báo lỗi ngay lúc compile.
+- Với `Object`, chỗ nào lấy `data` ra (ví dụ trong test Ngày 12) cũng phải ép kiểu. Ép sai thì tới lúc chạy mới nổ `ClassCastException`.
+- Giống TypeScript: `ApiResponse<T>` so với `data: any`.
+
+Ví dụ đời thường: thùng hàng có dán nhãn "ly thuỷ tinh" thì ai bê cũng biết phải nhẹ tay. Thùng không nhãn thì mở ra mới biết, có khi đã vỡ.
+
+```mermaid
+flowchart LR
+    A["ApiResponse&lt;T&gt;"] --> B[Sai kiểu: lỗi lúc compile]
+    C["Object data"] --> D[Sai kiểu: lỗi lúc chạy]
+```
+
+</details>
+
+### 13. `ApiResponse` có constructor nhưng chưa có getter. Ráp vào `GET /tickets/{id}` rồi gọi bằng Postman thì anh đoán sẽ thấy gì? Vì sao?
+
+Docs: [Jackson annotations (Baeldung)](https://www.baeldung.com/jackson-annotations) · Từ khoá: `Jackson no serializer found for class`, `FAIL_ON_EMPTY_BEANS`
+
+<details><summary>Đáp án</summary>
+
+- Jackson đổi object ra JSON bằng cách tìm **getter** (`getStatus()`, `getData()`...) hoặc field `public`. Field `private` không có getter thì Jackson coi như class rỗng.
+- Thường gặp lỗi kiểu "No serializer found for class ApiResponse", client nhận **500**. Có cấu hình thì ra `{}`. Cả hai đều không phải thứ anh muốn.
+- Constructor chỉ lo việc **bỏ vào**, getter lo việc **lấy ra**. Trả response cần cả hai.
+
+Ví dụ đời thường: két sắt bỏ tiền vào được, nhưng không có chìa để mở ra. Ngân hàng không trả tiền cho khách được.
+
+```mermaid
+flowchart LR
+    A[Controller: new ApiResponse] --> B[Jackson tìm getter]
+    B -->|Có getter| C[JSON đầy đủ]
+    B -->|Không có| D[Lỗi 500 hoặc rỗng]
+```
+
+</details>
+
+### 14. `@NoArgsConstructor` thường được thêm "cho Jackson". Nhưng Jackson cần constructor không tham số vào lúc nào: khi đọc JSON **vào** hay khi trả JSON **ra**? `ApiResponse` dùng cho chiều nào?
+
+Docs: [Jackson deserialization (Baeldung)](https://www.baeldung.com/jackson-deserialization) · Từ khoá: `serialization vs deserialization`
+
+<details><summary>Đáp án</summary>
+
+- **Đọc JSON vào** (deserialization, ví dụ `@RequestBody`): Jackson phải **tạo** object. Kiểu class thường thì nó gọi constructor không tham số rồi dùng setter. Với `record` thì nó dùng constructor đầy đủ.
+- **Trả JSON ra** (serialization): object đã có sẵn, Jackson chỉ cần **getter**, không cần constructor nào.
+- `ApiResponse` chỉ dùng để trả ra, nên `@NoArgsConstructor` không ai dùng. Còn `CreateTicketRequest` mới là chỗ Jackson phải tạo object.
+
+Ví dụ đời thường: thợ đóng thùng cần thùng rỗng để xếp hàng vào (đọc vào). Người nhận chỉ cần mở thùng ra xem (trả ra).
+
+```mermaid
+flowchart LR
+    J1[JSON từ client] -->|deserialize: cần tạo object| O1[CreateTicketRequest]
+    O2[ApiResponse] -->|serialize: chỉ cần getter| J2[JSON cho client]
+```
+
+</details>
+
+### 15. `ApiResponse` hiện là `class` + Lombok. Đổi sang `record` thì mất gì, được gì? JSON trả ra có đổi tên field không?
+
+Docs: [Java records (dev.java)](https://dev.java/learn/records/) · Từ khoá: `Jackson record support`
+
+<details><summary>Đáp án</summary>
+
+- **Được**: Java tự sinh constructor đầy đủ, accessor, `equals`, `toString`. Field không đổi được sau khi tạo, hợp với dữ liệu chỉ để trả ra. Không cần Lombok.
+- **Mất**: không kế thừa được class khác, không có setter, không có constructor rỗng.
+- Accessor của `record` tên là `status()`, không phải `getStatus()`. Jackson (từ 2.12) hiểu `record`, nên JSON vẫn ra key `status`, **không đổi tên**.
+- `TicketResponse` của anh đã là `record`, nên dùng `record` cho `ApiResponse` sẽ đồng bộ. Cả hai cách đều đúng, anh chọn.
+
+Ví dụ đời thường: `record` giống tờ biên lai in sẵn, in xong không sửa. `class` + setter giống tờ giấy viết chì, sửa được nhưng dễ bị sửa nhầm.
+
+```mermaid
+flowchart TD
+    A{Chỉ chở dữ liệu, tạo xong không đổi?} -->|Có| B[record]
+    A -->|Cần kế thừa hoặc cần sửa sau khi tạo| C[class + Lombok]
+```
+
+</details>
+
+### 16. `status` đang là `HttpStatus`. Gọi `POST /tickets` bằng Postman, dòng `"status"` trong body sẽ là gì? Vì sao không phải `201`?
+
+Docs: [Jackson enums (Baeldung)](https://www.baeldung.com/jackson-serialize-enums) · Từ khoá: `Jackson enum serialization name`, `@JsonValue`
+
+<details><summary>Đáp án</summary>
+
+- Body ra `"status": "CREATED"`. Mặc định Jackson ghi enum bằng **tên** (`name()`), không phải số bên trong.
+- Muốn ra số thì làm field `int` và gọi `.value()` lúc tạo. Cũng có cách dùng `@JsonValue`, nhưng `HttpStatus` là enum của Spring, anh không gắn annotation vào được.
+- Bài học khi đọc code: kiểu Java của field quyết định dạng JSON. Đổi kiểu field là đổi "hợp đồng" với FE.
+
+Ví dụ đời thường: hỏi "phòng số mấy", lễ tân trả lời "phòng hướng biển". Đúng là phòng đó, nhưng không phải thứ mình cần.
+
+```mermaid
+flowchart LR
+    A["HttpStatus.CREATED"] -->|Jackson mặc định| B["status: CREATED"]
+    C["int 201 (từ .value())"] -->|Jackson| D["status: 201"]
+```
+
+</details>
+
+### 17. `success(data)` và `success(status, data)` đều tự `new ApiResponse<T>(...)`. Sau này anh thêm một field (ví dụ `timestamp`), phải sửa mấy chỗ? Làm sao để chỉ còn một chỗ?
+
+Docs: [Defining methods / overloading (dev.java)](https://dev.java/learn/classes-objects/defining-methods/) · Từ khoá: `method overloading delegate`, `DRY`
+
+<details><summary>Đáp án</summary>
+
+- Hiện tại phải sửa **2 chỗ**, quên một chỗ là có response thiếu field. Đây cũng là lý do `success(data)` đang lệch: nó tự điền `null` thay vì 200.
+- Cách sửa: method ngắn **gọi lại** method đầy đủ, truyền giá trị mặc định (`HttpStatus.OK`). Chỉ method đầy đủ gọi `new`.
+- Cùng một ý với `toTicketResponse` mà anh đã tự tách ra: một việc chỉ viết ở một chỗ.
+
+Ví dụ đời thường: quán có hai cửa bán vé, nhưng cả hai đều in vé từ cùng một máy. Đổi mẫu vé thì chỉ thay máy in.
+
+```mermaid
+flowchart LR
+    A["success(data)"] -->|"gọi với HttpStatus.OK"| B["success(status, data)"]
+    B --> C["new ApiResponse(...)"]
+```
+
+</details>
+
+### 18. Ngày 3 còn `DELETE` trả 204. Nếu ai đó viết `ApiResponse.success(HttpStatus.NO_CONTENT)` (một tham số) thì Java chọn method nào? Kết quả có đúng ý không?
+
+Docs: [Overloading (JLS §15.12.2)](https://docs.oracle.com/javase/specs/jls/se21/html/jls-15.html#jls-15.12.2) · Từ khoá: `Java overload resolution generic`
+
+<details><summary>Đáp án</summary>
+
+- Một tham số thì chỉ khớp `success(T data)`. Java suy ra `T` là `HttpStatus`, nên `NO_CONTENT` bị coi là **data**, còn status thì theo mặc định của method đó.
+- Compiler không báo lỗi, vì `T` nhận được mọi kiểu. Bẫy này chỉ thấy khi chạy thử.
+- Cách tránh: đặt tên method nói rõ ý (ví dụ `ok(data)`, `created(data)`, `noContent()`), hoặc nhớ rằng 204 thì **không có body** nên có thể không cần `ApiResponse` cho `DELETE`.
+
+Ví dụ đời thường: phiếu gửi hàng có ô "nội dung" và ô "ghi chú". Viết "hàng dễ vỡ" vào ô nội dung thì bưu điện tưởng anh gửi... một tờ giấy ghi "hàng dễ vỡ".
+
+```mermaid
+flowchart TD
+    A["success(HttpStatus.NO_CONTENT)"] --> B{Có mấy tham số?}
+    B -->|1| C["success(T data), T = HttpStatus"]
+    C --> D["data: NO_CONTENT, status: mặc định"]
+```
+
+</details>
+
+### 19. Ai đó gọi `success(HttpStatus.OK, ticket, "TICKET_NOT_FOUND", "Không thấy")`. FE dùng axios nhận được gì, và nên hiện "thành công" hay "lỗi"?
+
+Docs: [Axios: Handling errors](https://axios-http.com/docs/handling_errors) · Từ khoá: `API response contract`, `make illegal states unrepresentable`
+
+<details><summary>Đáp án</summary>
+
+- Axios thấy HTTP 200 nên vào nhánh `then`, không vào `catch`. Nhưng body lại có `errorCode`. FE phải tự quyết tin bên nào, mỗi người viết FE sẽ quyết một kiểu.
+- Đây là một **trạng thái vô lý** (vừa thành công vừa lỗi) mà code đang cho phép tạo ra.
+- Cách chặn: thiết kế method sao cho không thể tạo ra trạng thái đó. `success` không nhận `errorCode`, `error` không nhận `data`. Người gọi muốn sai cũng không sai được.
+
+Ví dụ đời thường: phiếu điểm ghi "Đậu", ô ghi chú lại viết "Rớt môn Toán". Phụ huynh đọc xong không biết mừng hay lo.
+
+```mermaid
+flowchart TD
+    A["success(OK, data, errorCode, msg)"] --> B[HTTP 200 + errorCode]
+    B --> C{FE tin cái nào?}
+    C --> D[then: thành công]
+    C --> E[đọc errorCode: lỗi]
+```
+
+</details>
+
+### 20. Trước khi xoá một method, làm sao biết có chỗ nào đang gọi nó không? Nếu xoá nhầm method đang được gọi thì lỗi xuất hiện lúc nào?
+
+Docs: [VS Code: Find All References](https://code.visualstudio.com/docs/editing/editingevolved#_find-all-references) · Từ khoá: `ripgrep`, `dead code`
+
+<details><summary>Đáp án</summary>
+
+- Cách tìm: trong IDE bấm chuột phải vào tên method, chọn **Find All References** (`Shift+F12`). Hoặc dùng terminal: `rg -n 'success\('`.
+- Java là ngôn ngữ có kiểu tĩnh: xoá nhầm method đang được gọi thì **compile báo lỗi ngay**, không đợi tới lúc chạy. Đây là lợi thế so với JavaScript thuần.
+- Method không ai gọi gọi là **dead code**. Khi review code của thợ, gặp nó thì hỏi "ai dùng cái này?".
+
+Ví dụ đời thường: trước khi cắt một sợi dây điện trong tủ, dò xem nó nối tới ổ cắm nào.
+
+```mermaid
+flowchart LR
+    A[Muốn xoá method] --> B[Find All References]
+    B -->|0 chỗ gọi| C[Xoá an toàn]
+    B -->|Có chỗ gọi| D[Sửa chỗ gọi trước]
+```
+
+</details>
+
+### 21. Ngày 4, response lỗi không có `data`. Khi đó `ApiResponse<T>` nên có `T` là gì? JSON ra trông thế nào?
+
+Docs: [Void (Java API)](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/Void.html) · Từ khoá: `ApiResponse<Void>`, `@JsonInclude NON_NULL`
+
+<details><summary>Đáp án</summary>
+
+- Dùng `ApiResponse<Void>`. `Void` (viết hoa) là kiểu chỉ có một giá trị duy nhất là `null`, nói rõ "chỗ này không có dữ liệu".
+- JSON ra sẽ có `"data": null`. Muốn bỏ hẳn key `data` thì dùng `@JsonInclude(NON_NULL)`, như class anh đã đọc ở công ty.
+- Giống TypeScript `ApiResponse<void>` hoặc `ApiResponse<never>`.
+
+Ví dụ đời thường: phong bì gửi thông báo "hồ sơ bị trả lại": bên trong chỉ có lá thư, không có hồ sơ.
+
+```mermaid
+flowchart LR
+    A["success: ApiResponse&lt;TicketResponse&gt;"] --> B["data: {...}"]
+    C["error: ApiResponse&lt;Void&gt;"] --> D["data: null, errorCode, message"]
+```
+
+</details>
+
+### 22. `createTicket` có `@ResponseStatus(HttpStatus.CREATED)` và trả `ResponseEntity.ok(...)`. Postman sẽ hiện status nào? Trong body `"status"` là bao nhiêu?
+
+Docs: [ResponseEntity](https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-controller/ann-methods/responseentity.html) · [@ResponseStatus](https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-controller/ann-methods/responsestatus.html)
+
+<details><summary>Đáp án</summary>
+
+- Postman hiện **200**, body cũng `"status": 200`. Hai số khớp nhau, nhưng cả hai đều **sai** so với quy ước `POST` tạo mới phải là 201.
+- Khi method trả `ResponseEntity`, Spring ghi status lấy từ `ResponseEntity`. Annotation `@ResponseStatus` vẫn nằm đó nhưng bị ghi đè.
+- Bài học khi review: đừng tin annotation, hãy chạy thử và đọc dòng status. Hai cách đặt status cùng một lúc là dấu hiệu người viết chưa chọn.
+
+Ví dụ đời thường: trên cửa dán "Mở cửa 8h", nhưng người giữ chìa 9h mới tới. Khách tin tờ giấy thì đứng chờ.
+
+```mermaid
+flowchart TD
+    A["@ResponseStatus(CREATED)"] -.bị ghi đè.-> C[HTTP status gửi đi]
+    B["ResponseEntity.ok"] --> C
+    C --> D[200]
+```
+
+</details>
+
+### 23. `getTicketById` luôn trả 200 khi thành công. Nó có cần `ResponseEntity` không? Khi nào thì `ResponseEntity` mới thật sự cần?
+
+Docs: xem [03 §5 Trả status khác 200](03-layers-dto.md#trả-status-khác-200)
+
+<details><summary>Đáp án</summary>
+
+- Không bắt buộc. Trả thẳng `ApiResponse<TicketResponse>` thì Spring mặc định gửi 200. Lỗi (404) sẽ do `GlobalExceptionHandler` lo ở Ngày 4, không phải method này.
+- `ResponseEntity` cần khi: status **thay đổi lúc chạy** (cùng method lúc 200, lúc 202), hoặc cần thêm **header** (ví dụ `Location` cho tờ vừa tạo, `ETag` cho `@Version`).
+- Dùng `ResponseEntity` cho mọi endpoint để đồng bộ cũng là một lựa chọn hợp lệ. Miễn là chọn **một** cách cho mỗi method, không trộn với `@ResponseStatus`.
+
+Ví dụ đời thường: gửi thư thường thì chỉ cần dán tem. Gửi bảo đảm (cần thêm thông tin) mới phải điền phiếu riêng.
+
+```mermaid
+flowchart TD
+    A{Status cố định, không cần header?} -->|Có| B["Trả thẳng ApiResponse (+ @ResponseStatus nếu khác 200)"]
+    A -->|Không| C[ResponseEntity]
+```
+
+</details>
+
+### 24. Ở dòng `ResponseEntity.ok(ApiResponse.success(ticketService.createTicket(...)))`, nếu service ném exception (profile không tồn tại) thì `ApiResponse.success` có chạy không? Client nhận gì?
+
+Docs: [Java: Exceptions (dev.java)](https://dev.java/learn/exceptions/) · Từ khoá: `Java evaluation order method arguments`
+
+<details><summary>Đáp án</summary>
+
+- Java tính **từ trong ra ngoài**: `createTicket(...)` chạy trước. Nó ném exception thì `ApiResponse.success` và `ResponseEntity.ok` **không bao giờ chạy**.
+- Exception bay lên khỏi controller. Hiện chưa có handler, nên Spring trả **500** với body lỗi mặc định của Spring, không có dạng `ApiResponse`. Ngày 4 sẽ sửa bằng `GlobalExceptionHandler`.
+- Tách kết quả service ra một biến thì dễ thấy thứ tự này hơn, và đặt breakpoint được ở giữa.
+
+Ví dụ đời thường: dây chuyền đóng gói: máy nướng bánh hỏng thì máy bọc hộp phía sau không có gì để bọc.
+
+```mermaid
+flowchart LR
+    A[createTicket] -->|ném exception| X[Dừng: 500 mặc định của Spring]
+    A -->|thành công| B[ApiResponse.success]
+    B --> C[ResponseEntity.ok]
+```
+
+</details>

@@ -37,6 +37,13 @@ Optional<Book> found = repo.findById(1L);
 Book b = found.orElseThrow();   // rỗng thì ném exception
 ```
 
+**Tự viết class generic.** Không chỉ dùng `List<T>` có sẵn, anh tự khai báo được class có `<T>`, giống `type Box<T> = { value: T }` trong TypeScript. Ai dùng thì điền kiểu vào: `Box<String>`, `Box<List<Book>>`.
+
+```java
+record Box<T>(T value) {}
+Box<String> b = new Box<>("hello");   // <> : Java tự đoán T là String
+```
+
 **`record`.** Class ngắn gọn, chỉ giữ dữ liệu, field không đổi được. Java tự sinh constructor và getter.
 
 ```java
@@ -52,6 +59,39 @@ record BookDto(String title, int pages) {}
 ```java
 try { risky(); } catch (IllegalStateException e) { /* xử lý */ }
 ```
+
+### Từ TypeScript sang Java: mấy chỗ hay hụt
+
+Anh quen TypeScript, nên đặt hai bên cạnh nhau cho dễ nhớ.
+
+**`Optional` hay `List` rỗng?**
+
+| Kết quả | Kiểu trả về | Không có gì thì |
+| --- | --- | --- |
+| **Một** món, có thể không có (`findById`) | `Optional<Book>` | `Optional` rỗng, gọi `orElseThrow()` để báo lỗi |
+| **Nhiều** món (`findAll`) | `List<Book>` | `List` rỗng (`[]`), **không bao giờ** `null` |
+
+Không bọc `Optional<List<...>>`: danh sách rỗng đã tự nói "không có món nào". Giống cái giỏ đi chợ: về tay không thì giỏ vẫn còn, chỉ là rỗng.
+
+**Biến danh sách A thành danh sách B** (giống `arr.map(...)` của TS):
+
+| Cách | Viết thế nào | Dùng khi nào |
+| --- | --- | --- |
+| Vòng `for` | Tạo `new ArrayList<>()`, lặp, `add` từng món | Mới học, cần debug từng bước, hoặc cần `break` giữa chừng |
+| `stream().map()` | `books.stream().map(Book::title).toList()` | Chỉ đổi từng món sang dạng khác, ngắn gọn, giống `.map` của TS |
+
+Khác TS ở chỗ: `List` của Java **không có** `.map` trực tiếp. Phải mở `stream()` trước, `map` xong thì gom lại bằng `toList()`.
+
+**Method reference `::`.** `Book::title` là cách viết ngắn của `b -> b.title()`. Gọi method của chính class đang đứng thì viết `this::tenMethod`.
+
+| TypeScript | Java |
+| --- | --- |
+| `arr.map(b => b.title)` | `list.stream().map(b -> b.title()).toList()` |
+| `type Box<T> = { value: T }` | `record Box<T>(T value) {}` |
+| `x ?? defaultValue` | `optional.orElse(defaultValue)` |
+| `undefined` / `null` | `null`, hoặc `Optional` rỗng cho giá trị trả về |
+
+Docs: [Java Streams (dev.java)](https://dev.java/learn/api/streams/) · [Optional (Baeldung)](https://www.baeldung.com/java-optional) · [Generics (dev.java)](https://dev.java/learn/generics/)
 
 **Annotation.** Dấu `@` là nhãn dán lên class, field hoặc method để framework biết cách xử lý. Nhãn không tự chạy gì, framework đọc nhãn rồi mới hành động. Ví dụ `@GetMapping` nói "hàm này nhận `GET`". Xem bảng thuật ngữ trong [README.md](README.md).
 

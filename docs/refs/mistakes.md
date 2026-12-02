@@ -117,7 +117,110 @@ Ký hiệu: ✅ đã sửa · ⏳ chưa sửa
 
 > Ghi chú 2026-12-01: anh chọn không thêm TODO. Comment giữ như mô tả mục tiêu; lỗi này tự hết khi Ngày 4 làm 404.
 
+### 19. ✅ Tên class viết thường chữ đầu
+
+- **Lỗi**: [apiResponse.java:3](../../sosoi/src/main/java/com/example/sosoi/common/apiResponse.java#L3) `public class apiResponse<T>`.
+- **Vì sao không nên**: Java quy ước tên class viết hoa chữ đầu (PascalCase), biến và method mới viết thường (camelCase). Compiler không báo lỗi, nhưng người đọc thấy `apiResponse` sẽ tưởng đó là một biến. Khi review code của thợ, đây là dấu hiệu code viết vội. Giống ghi tên người "nguyễn văn a" trên thiệp mời: vẫn đọc được, nhưng trông cẩu thả.
+- **Cách thay thế**: đổi thành `ApiResponse`, đổi **cả tên file** cho khớp (`ApiResponse.java`). Với class `public`, tên file phải trùng tên class. Trên macOS, đổi chỉ chữ hoa/thường của tên file thì git có thể không nhận ra, nên dùng `git mv` (hoặc đổi tên trong IDE).
+
+Docs: [Java naming conventions (Oracle)](https://www.oracle.com/java/technologies/javase/codeconventions-namingconventions.html)
+
+### 20. ✅ Class giữ dữ liệu nhưng không có cách đưa vào hay đọc ra
+
+- **Lỗi**: [apiResponse.java:3-7](../../sosoi/src/main/java/com/example/sosoi/common/apiResponse.java#L3-L7): 3 field `private`, không có constructor, không có getter.
+- **Vì sao không nên**: field `private` thì ngoài class không gán được, mà class lại không có constructor nhận giá trị, nên controller không có cách nào bỏ `data` vào. Jackson đổi object ra JSON bằng **getter**: không có getter thì nó không thấy field nào, không ra được JSON đúng. Giống cái hộp kín: không có nắp để bỏ đồ vào, cũng không có nắp để lấy ra.
+- **Cách thay thế**:
+
+| Cách | Dùng khi nào |
+| --- | --- |
+| `record ApiResponse<T>(...)` | Chỉ chở dữ liệu, tạo xong không đổi. Giống `TicketResponse` anh đã làm |
+| `class` + Lombok `@Getter` + `@AllArgsConstructor` | Cần thêm thứ mà `record` không cho, ví dụ kế thừa |
+
+Docs: [Java records (dev.java)](https://dev.java/learn/records/) · xem thêm [10 §1 `record`](10-java-http-basics.md#1-java)
+
+> Ghi chú 2026-12-01: anh đã thêm `@AllArgsConstructor` (bỏ dữ liệu vào được), nhưng **vẫn chưa có getter** nên Jackson chưa đọc ra được. Còn ⏳.
+>
+> Ghi chú 2026-12-01 (sau): anh chuyển sang `record`, có sẵn constructor và accessor, bỏ Lombok. ✅
+
+### 21. ✅ `errorCode` kiểu `Integer` thì khó đọc
+
+- **Lỗi**: [apiResponse.java:6](../../sosoi/src/main/java/com/example/sosoi/common/apiResponse.java#L6) `private Integer errorCode`.
+- **Vì sao không nên**: anh đã có `status` là số. Thêm một số nữa (ví dụ `1003`) thì FE phải tra bảng mới biết nghĩa, dễ nhầm với status. Giống mã lỗi "E1003" trên máy giặt: phải lật sách hướng dẫn mới hiểu.
+- **Cách thay thế**: chưa sai, và Ngày 4 mới cần tới nó, nên có thể để sau. Khi làm thì cân nhắc:
+
+| Cách | Dùng khi nào |
+| --- | --- |
+| `String` như `"TICKET_NOT_FOUND"` | Đọc là hiểu, đơn giản |
+| `enum ErrorCode` rồi trả ra tên | Muốn compiler chặn gõ sai mã, gom mọi mã vào một chỗ |
+| `Integer` | Đã có quy ước số với team khác (ví dụ app mobile cũ) |
+
+### 22. ✅ Gắn annotation và import khi chưa cần
+
+- **Lỗi**: [ApiResponse.java:5](../../sosoi/src/main/java/com/example/sosoi/common/ApiResponse.java#L5) import `Setter` mà không dùng; [ApiResponse.java:9](../../sosoi/src/main/java/com/example/sosoi/common/ApiResponse.java#L9) `@NoArgsConstructor` trong khi class không có setter.
+- **Vì sao không nên**: `@NoArgsConstructor` tạo object mà mọi field đều `null`, lại không có setter nên không điền vào được: object đó vô dụng. Import thừa thì người đọc tưởng có dùng setter ở đâu đó. Khi review code của thợ, annotation "gắn cho chắc" là dấu hiệu người viết chưa hiểu nó làm gì. Giống mang ô ra đường mỗi ngày mà không biết ô dùng để che mưa hay che nắng.
+- **Cách thay thế**: mỗi annotation phải trả lời được "ai cần nó". Không ai cần thì xoá. Import thừa: dùng Organize Imports của IDE (VS Code: `Shift+Alt+O`).
+
+### 23. ✅ Field `status` kiểu enum thì JSON ra chữ, không ra số
+
+- **Lỗi**: [ApiResponse.java:6](../../sosoi/src/main/java/com/example/sosoi/common/ApiResponse.java#L6) `HttpStatus status`, trong khi comment ghi "status code theo chuẩn httpStatus".
+- **Vì sao không nên**: Jackson đổi enum ra JSON bằng **tên** của nó, nên body sẽ là `"status": "CREATED"`, không phải `201`. FE muốn so sánh với `error.response.status` (số) của axios thì lệch kiểu. Giống bảng giá ghi "hai trăm nghìn" bằng chữ, máy tính tiền không cộng được.
+- **Cách thay thế**:
+
+| Cách | Dùng khi nào |
+| --- | --- |
+| Field `int`, method nhận `HttpStatus` rồi gọi `.value()` khi tạo | Muốn JSON ra số, vẫn được compiler chặn gõ sai ở chỗ gọi |
+| Giữ enum, chấp nhận JSON ra chữ `"CREATED"` | FE thống nhất đọc chữ (ít gặp) |
+
+### 24. ✅ `success(data)` để `status` là `null`
+
+- **Lỗi**: [ApiResponse.java:21](../../sosoi/src/main/java/com/example/sosoi/common/ApiResponse.java#L21) `new ApiResponse<T>(null, data, null, null)`.
+- **Vì sao không nên**: HTTP status thật là 200, body lại ghi `"status": null`. Hai nguồn nói khác nhau, đúng cái bẫy anh đã nhận ra ở class của công ty, chỉ là lần này "lệch" theo kiểu khác. Giống phiếu giao hàng để trống ô "tình trạng".
+- **Cách thay thế**: `success(data)` không nhận status thì nghĩa là 200. Cho nó **gọi lại** method kia với `HttpStatus.OK`, để chỉ một chỗ tạo object.
+
+### 25. ✅ Còn để code chép từ chỗ khác trong comment
+
+- **Lỗi**: [ApiResponse.java:11-18](../../sosoi/src/main/java/com/example/sosoi/common/ApiResponse.java#L11-L18) đoạn `builder()` của công ty bị comment lại.
+- **Vì sao không nên**: code chết làm người đọc tưởng có `builder()` hoặc field `success`, mà class không có. Code công ty còn không nên nằm trong repo cá nhân. Giống dán tờ hướng dẫn của máy giặt nhà hàng xóm lên máy nhà mình.
+- **Cách thay thế**: xoá. Muốn giữ để tham khảo thì ghi ý chính bằng lời vào `docs/notes/`, không chép code.
+
+### 26. ✅ Method tên `success` lại nhận `errorCode`, và chưa ai gọi tới
+
+- **Lỗi**: [ApiResponse.java:20-22](../../sosoi/src/main/java/com/example/sosoi/common/ApiResponse.java#L20-L22) `success(HttpStatus status, T data, String errorCode, String message)`.
+- **Vì sao không nên**:
+  - Tên nói "thành công" mà lại cho truyền mã lỗi. Người gọi có thể tạo ra response `200` kèm `errorCode`, FE không biết tin cái nào. Giống phiếu điểm ghi "Đậu" nhưng ô ghi chú lại viết "Rớt môn Toán".
+  - Chưa có chỗ nào gọi method này (tìm bằng `rg -n 'success\('` hoặc Find All References). Lỗi là việc của Ngày 4, qua `GlobalExceptionHandler`.
+  - Lại có thêm một chỗ `new` (dòng 17 và 21), thêm field thì phải sửa 2 nơi.
+- **Cách thay thế**: xoá method này. Tới Ngày 4 viết một method riêng cho lỗi, ví dụ `error(status, errorCode, message)`, với `data` là `null`. Nếu thật sự cần `message` cho ca thành công (ví dụ FE hiện toast), thêm `success(status, data, message)`, không có `errorCode`.
+
+### 27. ✅ `POST` có `@ResponseStatus(CREATED)` nhưng trả `ResponseEntity.ok(...)`
+
+- **Lỗi**: [TicketController.java:42-46](../../sosoi/src/main/java/com/example/sosoi/controllers/TicketController.java#L42-L46): annotation nói 201, `ResponseEntity.ok` nói 200, `ApiResponse.success(data)` cũng nói 200.
+- **Vì sao không nên**: khi method trả `ResponseEntity`, status trong `ResponseEntity` là thứ được gửi đi, nên client nhận **200** chứ không phải 201. Annotation còn đó nhưng không có tác dụng, người đọc tin nó sẽ hiểu sai. Ba chỗ cùng nói về status, mà mỗi chỗ phải tự giữ cho khớp. Giống ba cái đồng hồ trong nhà, mỗi cái chỉnh tay một lần.
+- **Cách thay thế** (status chỉ nên được viết ở **một** chỗ):
+
+| Cách | Dùng khi nào |
+| --- | --- |
+| Bỏ `ResponseEntity`, giữ `@ResponseStatus(CREATED)`, gọi `success(HttpStatus.CREATED, ...)` | Status luôn cố định, không cần header |
+| Bỏ `@ResponseStatus`, dùng `ResponseEntity.status(...)` và `success(...)` lấy **cùng một biến** `HttpStatus` | Cần chọn status lúc chạy, hoặc cần header như `Location` |
+
+Docs: xem [03 §5 Trả status khác 200](03-layers-dto.md#trả-status-khác-200)
+
+> Ghi chú 2026-12-02: anh bỏ `@ResponseStatus`, dùng `ResponseEntity.status(201)` và `success(HttpStatus.CREATED, ...)`. Hai số đã khớp. Còn nhỏ: 201 vẫn viết ở 2 chỗ (một chỗ là số trần), gom về một biến `HttpStatus` thì chắc hơn.
+
+### 28. ✅ Comment mô tả kiểu trả về đã cũ
+
+- **Lỗi**: [TicketController.java:38](../../sosoi/src/main/java/com/example/sosoi/controllers/TicketController.java#L38) ghi `type: TicketResponse`, nhưng method giờ trả `ResponseEntity<ApiResponse<TicketResponse>>`.
+- **Vì sao không nên**: đổi code mà không đổi comment thì comment thành thông tin sai. Giống biển chỉ đường vẫn ghi tên cũ sau khi đường đã đổi tên.
+- **Cách thay thế**: mỗi lần đổi chữ ký method, đọc lại comment ngay trên nó. Hoặc bỏ phần comment lặp lại thứ code đã nói rõ (kiểu trả về đã nằm trong chữ ký method).
+
+### 29. ✅ Một dòng lồng ba lời gọi
+
+- **Lỗi**: [TicketController.java:46](../../sosoi/src/main/java/com/example/sosoi/controllers/TicketController.java#L46) `ResponseEntity.ok(ApiResponse.success(ticketService.createTicket(...)))`.
+- **Vì sao không nên**: phải đọc từ trong ra ngoài, khó đặt breakpoint ở giữa để xem service trả gì. Giống câu nói có ba lớp ngoặc đơn.
+- **Cách thay thế**: tách kết quả service ra một biến (`TicketResponse ticket = ...`), dòng `return` chỉ còn phần bọc.
+
 ## English
+
 
 ### 7. ✅ Mục `Done` dùng động từ nguyên mẫu, chưa chia quá khứ
 
