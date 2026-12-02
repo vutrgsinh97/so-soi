@@ -789,3 +789,66 @@ flowchart LR
 ```
 
 </details>
+
+### 25. Trong `getTickets`, anh viết `.map(this::toTicketResponse)` và để comment `.map(ticket -> toTicketResponse(ticket))`. Hai cách này có khác gì nhau không? Khi nào **không** dùng được method reference `::`?
+
+Docs: [Method references (dev.java)](https://dev.java/learn/lambdas/method-references/)
+
+<details><summary>Đáp án</summary>
+
+- Hai cách **chạy giống hệt nhau**. `this::toTicketResponse` là cách viết ngắn của lambda khi lambda chỉ làm đúng một việc: chuyển tham số vào một method có sẵn.
+- Không dùng được `::` khi lambda làm **thêm việc**, ví dụ truyền thêm tham số khác (`t -> toResponse(t, profile)`) hoặc có điều kiện (`t -> t.getFeeling() > 3 ? ... : ...`).
+- Đọc code của thợ: thấy `::` thì hiểu là "gọi method này cho từng phần tử".
+
+Ví dụ đời thường: "đưa từng lá thư cho bác đưa thư" so với "bác đưa thư ơi, bác giao giúp". Cùng một việc, một câu dài, một câu ngắn.
+
+```mermaid
+flowchart LR
+    A["ticket -> toTicketResponse(ticket)"] -->|viết ngắn| B["this::toTicketResponse"]
+    C["t -> toResponse(t, profile)"] -.không viết ngắn được.-> B
+```
+
+</details>
+
+### 26. `getTickets` trả list tạo bằng `.toList()`. Nếu sau này controller gọi `tickets.add(...)` vào list đó thì chuyện gì xảy ra?
+
+Docs: [Stream.toList (Java 21 API)](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/stream/Stream.html#toList()) · Từ khoá: `unmodifiable list`, `Collectors.toList vs toList`
+
+<details><summary>Đáp án</summary>
+
+- `.toList()` (có từ Java 16) trả về list **không sửa được**. Gọi `add` hay `remove` sẽ ném `UnsupportedOperationException` **lúc chạy**, compiler không báo.
+- `Collectors.toList()` (cách cũ) trả list sửa được, nhưng docs không hứa điều đó.
+- Thường thì không sửa được là **tốt**: dữ liệu trả ra không ai được thêm bớt lén. Muốn sửa thì tạo list mới: `new ArrayList<>(tickets)`.
+- Giống `Object.freeze([...])` trong JS.
+
+Ví dụ đời thường: bản photo có đóng dấu "bản sao không sửa". Muốn ghi thêm thì photo một bản mới.
+
+```mermaid
+flowchart TD
+    A[".toList()"] --> B[List không sửa được]
+    B -->|add| C[UnsupportedOperationException]
+    B -->|new ArrayList of it| D[List mới, sửa được]
+```
+
+</details>
+
+### 27. Database chưa có tờ nào, gọi `GET /tickets`. Đi qua từng dòng của `getTickets`: `findAll`, `stream().map`, `toList`. Postman thấy status gì và body thế nào?
+
+Docs: [CrudRepository.findAll](https://docs.spring.io/spring-data/commons/reference/repositories/core-concepts.html) · Từ khoá: `empty list vs null REST`
+
+<details><summary>Đáp án</summary>
+
+- `findAll()` trả **list rỗng**, không phải `null`. `stream()` của list rỗng chạy `map` 0 lần, `toList()` ra list rỗng.
+- Controller bọc lại: status **200**, body `{"status": 200, "data": [], "errorCode": null, "message": null}`.
+- Đúng như anh đã trả lời ở câu "thiếu gì": danh sách rỗng vẫn là kết quả hợp lệ, không phải 404. FE chỉ cần `data.length === 0` để hiện "chưa có tờ nào".
+
+Ví dụ đời thường: hỏi "tháng này có thư nào không", câu trả lời đúng là "không có thư nào", chứ không phải "không tìm thấy hộp thư".
+
+```mermaid
+flowchart LR
+    A["findAll: []"] --> B["stream().map: chạy 0 lần"]
+    B --> C["toList: []"]
+    C --> D["200, data: []"]
+```
+
+</details>

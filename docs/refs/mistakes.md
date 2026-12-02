@@ -108,6 +108,8 @@ Ký hiệu: ✅ đã sửa · ⏳ chưa sửa
 - Sau khi format, nhìn lại `git diff` một lượt trước khi commit.
 
 > Lần sửa 1: anh chọn xoá hẳn 2 TODO (roadmap đã ghi việc của Ngày 5, 11). Gọn, không còn comment hỏng.
+>
+> Gặp lại 2026-12-02: [TicketService.java:59-60](../../sosoi/src/main/java/com/example/sosoi/services/TicketService.java#L59-L60), comment bước 5 bị ngắt, chữ `data)` rơi xuống dòng riêng. Rút gọn comment cho vừa một dòng. Lỗi lặp lại nghĩa là nên soát `git diff` trước mỗi commit. Nguyên nhân: formatter Java của VS Code (dựa trên Eclipse) mặc định tự ngắt comment dài quá khoảng 80 cột, khi anh bấm Format Document.
 
 ### 18. ⏳ Comment hứa 404 nhưng code đang ra 500
 
@@ -218,6 +220,12 @@ Docs: xem [03 §5 Trả status khác 200](03-layers-dto.md#trả-status-khác-20
 - **Lỗi**: [TicketController.java:46](../../sosoi/src/main/java/com/example/sosoi/controllers/TicketController.java#L46) `ResponseEntity.ok(ApiResponse.success(ticketService.createTicket(...)))`.
 - **Vì sao không nên**: phải đọc từ trong ra ngoài, khó đặt breakpoint ở giữa để xem service trả gì. Giống câu nói có ba lớp ngoặc đơn.
 - **Cách thay thế**: tách kết quả service ra một biến (`TicketResponse ticket = ...`), dòng `return` chỉ còn phần bọc.
+
+### 30. ⏳ Khoảng trắng thừa và tên biến kiểu `listOfX`
+
+- **Lỗi**: [TicketController.java:65-69](../../sosoi/src/main/java/com/example/sosoi/controllers/TicketController.java#L65-L69): hai dòng trống liền nhau, `public  ResponseEntity`, `return  ResponseEntity` (hai dấu cách); biến `listOfTicket` ở controller và [TicketService.java:81](../../sosoi/src/main/java/com/example/sosoi/services/TicketService.java#L81).
+- **Vì sao không nên**: không sai, nhưng code không đều làm `git diff` lẫn những thay đổi vô nghĩa, người review mất tập trung. Tên `listOfTicket` vừa dài vừa lặp lại thứ kiểu dữ liệu đã nói (`List<...>`). Giống ghi trên hộp "hộp chứa bút" thay vì chỉ ghi "bút".
+- **Cách thay thế**: bấm Format Document (`Shift+Alt+F`) trước khi commit. Danh sách thì đặt tên số nhiều: `tickets`, hoặc `ticketResponses` nếu cần phân biệt với `List<Ticket>`.
 
 ## English
 
