@@ -15,6 +15,7 @@ Kiến thức tra cứu, do Claude soạn. Anh đọc, không cần sửa.
 | [08-flyway-docker.md](08-flyway-docker.md) | Flyway, profile, logging, Docker, Swagger | Ngày 13, 14 |
 | [09-terminal-docker-sql.md](09-terminal-docker-sql.md) | Lệnh Docker Compose, psql, SQL cơ bản | Ngày 1, 2, 5, 6, 9 |
 | [10-java-http-basics.md](10-java-http-basics.md) | Java cơ bản (kèm so sánh TypeScript: Optional, stream, generics), HTTP, curl, Postman | Ngày 1–6, 10–12 |
+| [assignments/](assignments/) | Đề từng ngày: yêu cầu, ca test Postman, phần không làm. Bắt đầu: [day-04.md](assignments/day-04.md) | Ngày 4 trở đi |
 | [mistakes.md](mistakes.md) | Lỗi hay gặp, ghi sau mỗi lần review | mọi ngày |
 | [review-questions.md](review-questions.md) | Câu hỏi ôn tập, ghi sau mỗi lần review | mọi ngày |
 

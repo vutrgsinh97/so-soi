@@ -6,6 +6,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 
 import com.example.sosoi.dto.request.CreateTicketRequest;
+import com.example.sosoi.dto.request.UpdateTicketRequest;
 import com.example.sosoi.dto.response.TicketResponse;
 import com.example.sosoi.entity.Profile;
 import com.example.sosoi.entity.Ticket;
@@ -83,5 +84,34 @@ public class TicketService {
     // 3. Return về list of TicketResponse
 
     return listOfTicket;
+  }
+
+  public TicketResponse updateTicket(UUID id, UpdateTicketRequest request) {
+
+    Ticket ticket = ticketRepository.findById(id).orElseThrow(
+      () -> new RuntimeException("Id is not found.")
+    );
+
+    if (!ticket.getVersion().equals(request.version())) {
+      throw new RuntimeException("Version sai (chổ này anh muốn check version nè)");
+    }
+
+    ticket.setShortDescription(request.shortDescription());
+    ticket.setEat(request.eat());
+    ticket.setDrink(request.drink());
+    ticket.setFeeling(request.feeling());
+    ticket.setDay(request.day());
+
+    Ticket savedTicket = ticketRepository.save(ticket);
+
+    return toTicketResponse(savedTicket);
+  }
+
+  public void deleteTicket(UUID id) {
+    Ticket ticket = ticketRepository.findById(id).orElseThrow(
+      () -> new RuntimeException("Id không tồn tại")
+    );
+
+    ticketRepository.delete(ticket);
   }
 }

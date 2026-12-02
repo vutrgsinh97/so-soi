@@ -161,6 +161,7 @@ Docs: [Java records (dev.java)](https://dev.java/learn/records/) · xem thêm [1
 - **Lỗi**: [ApiResponse.java:5](../../sosoi/src/main/java/com/example/sosoi/common/ApiResponse.java#L5) import `Setter` mà không dùng; [ApiResponse.java:9](../../sosoi/src/main/java/com/example/sosoi/common/ApiResponse.java#L9) `@NoArgsConstructor` trong khi class không có setter.
 - **Vì sao không nên**: `@NoArgsConstructor` tạo object mà mọi field đều `null`, lại không có setter nên không điền vào được: object đó vô dụng. Import thừa thì người đọc tưởng có dùng setter ở đâu đó. Khi review code của thợ, annotation "gắn cho chắc" là dấu hiệu người viết chưa hiểu nó làm gì. Giống mang ô ra đường mỗi ngày mà không biết ô dùng để che mưa hay che nắng.
 - **Cách thay thế**: mỗi annotation phải trả lời được "ai cần nó". Không ai cần thì xoá. Import thừa: dùng Organize Imports của IDE (VS Code: `Shift+Alt+O`).
+- **Cập nhật 2026-12-02 (gặp lại)**: [TicketService.java:6](../../sosoi/src/main/java/com/example/sosoi/services/TicketService.java#L6) `import javax.management.RuntimeErrorException;`, không dùng ở đâu. IDE tự thêm khi gõ gần giống `RuntimeException`. Gói `javax.management` không liên quan gì tới app web. Đọc lại khối import trong `git diff` trước khi commit.
 
 ### 23. ✅ Field `status` kiểu enum thì JSON ra chữ, không ra số
 
@@ -226,6 +227,81 @@ Docs: xem [03 §5 Trả status khác 200](03-layers-dto.md#trả-status-khác-20
 - **Lỗi**: [TicketController.java:65-69](../../sosoi/src/main/java/com/example/sosoi/controllers/TicketController.java#L65-L69): hai dòng trống liền nhau, `public  ResponseEntity`, `return  ResponseEntity` (hai dấu cách); biến `listOfTicket` ở controller và [TicketService.java:81](../../sosoi/src/main/java/com/example/sosoi/services/TicketService.java#L81).
 - **Vì sao không nên**: không sai, nhưng code không đều làm `git diff` lẫn những thay đổi vô nghĩa, người review mất tập trung. Tên `listOfTicket` vừa dài vừa lặp lại thứ kiểu dữ liệu đã nói (`List<...>`). Giống ghi trên hộp "hộp chứa bút" thay vì chỉ ghi "bút".
 - **Cách thay thế**: bấm Format Document (`Shift+Alt+F`) trước khi commit. Danh sách thì đặt tên số nhiều: `tickets`, hoặc `ticketResponses` nếu cần phân biệt với `List<Ticket>`.
+
+### 31. ✅ Đường dẫn có `{id}` nhưng method không nhận `id`
+
+- **Lỗi**: [TicketController.java:79-80](../../sosoi/src/main/java/com/example/sosoi/controllers/TicketController.java#L79-L80) `@PutMapping("/{id}")` nhưng tham số chỉ có `@RequestBody UpdateTicketRequest request`. Comment "Input" ở dòng 74 cũng chỉ nhắc DTO.
+- **Vì sao không nên**: `{id}` trên đường dẫn chỉ là chỗ trống để khớp URL. Spring không tự đưa giá trị đó vào đâu cả nếu method không xin. Không có `id` thì service không biết sửa tờ nào. Giống phiếu sửa xe ghi đủ "thay lốp, thay dầu" nhưng không ghi biển số xe.
+- **Cách thay thế**: thêm tham số giống `getTicketById` ở dòng 62, rồi truyền cả `id` và `request` xuống service.
+
+### 32. ✅ Một endpoint ghi hai status thành công khác nghĩa nhau
+
+- **Lỗi**: [TicketController.java:75](../../sosoi/src/main/java/com/example/sosoi/controllers/TicketController.java#L75) "200 OK hoặc 204 NO_CONTENT", trong khi kiểu trả về là `ApiResponse<TicketResponse>` (có body).
+- **Vì sao không nên**: 204 nghĩa là "xong, **không có body**". Đã trả tờ vừa sửa trong body thì không thể là 204. Để hai lựa chọn thì người viết FE không biết phải đọc body hay không. Giống quán ghi "giao hàng kèm hoá đơn hoặc không kèm": khách không biết có nên chờ hoá đơn.
+- **Cách thay thế**:
+
+| Cách | Dùng khi nào |
+| --- | --- |
+| 200 + body là tờ đã sửa | Client cần `version` mới, `updatedAt` mới ngay sau khi sửa (Sổ Sói cần, vì PUT lần sau phải gửi `version`) |
+| 204, không body | Client không cần gì thêm, ví dụ `DELETE` |
+
+### 33. ⏳ Mục "thiếu gì" chưa nhắc `version` và trùng ngày
+
+- **Lỗi**: [TicketController.java:76](../../sosoi/src/main/java/com/example/sosoi/controllers/TicketController.java#L76) chỉ ghi "id không tồn tại, thiếu fields".
+- **Vì sao không nên**: PUT là endpoint nhiều cách hỏng nhất trong 5 cái. `UpdateTicketRequest` có `version` và `day`, nên còn hai ca: gửi `version` cũ (người khác đã sửa trước), và đổi `day` sang ngày đã có tờ. Không ghi ra thì dễ quên khi tới Ngày 5. Giống dặn thợ sửa nhà "nhớ kiểm tra điện" mà quên dặn "kiểm tra nước".
+- **Cách thay thế**: mỗi ca ghi kèm ngày xử lý: id không có → Ngày 4 (404); field sai → Ngày 4 (400); `version` cũ → Ngày 5 (409); trùng `day` → Ngày 5 (409).
+
+### 34. ✅ `return` một exception thay vì `throw`
+
+- **Lỗi**: [TicketService.java:96](../../sosoi/src/main/java/com/example/sosoi/services/TicketService.java#L96) `return new RuntimeException(...)`. Build báo: `incompatible types: RuntimeException cannot be converted to TicketResponse`.
+- **Vì sao không nên**: `return` nghĩa là "đây là kết quả", nên giá trị phải đúng kiểu method hứa trả (`TicketResponse`). `throw` nghĩa là "dừng lại, có chuyện", không cần khớp kiểu trả về. Giống quán đáng lẽ báo "hết món" lại bưng ra một tờ giấy ghi "hết món" đặt vào đĩa như một món ăn.
+- **Cách thay thế**: đổi `return` thành `throw`, giống `orElseThrow` ở dòng 91. Đây là lỗ hổng Java core: anh ghi vào danh sách của mình.
+- **Cập nhật 2026-12-02**: đã bỏ `return`, compile được, nhưng dòng 96 còn `new RuntimeException(...)` đứng một mình. Tạo exception mà không `throw` thì nó chỉ là một object bị bỏ đi, code chạy tiếp như không có gì: kiểm `version` thành vô dụng. Giống viết xong biên bản phạt rồi bỏ vào thùng rác, không đưa cho ai.
+
+### 35. ✅ Kiểm `version` ngược chiều và chưa lo `null`
+
+- **Lỗi**: [TicketService.java:95](../../sosoi/src/main/java/com/example/sosoi/services/TicketService.java#L95) `ticket.getVersion() < request.version()`.
+- **Vì sao không nên**: ca xung đột thật là client cầm bản **cũ**, tức `version` client gửi **nhỏ hơn** trong database. Điều kiện hiện tại chỉ bắt ca client gửi số lớn hơn, ca gần như không xảy ra. Thêm nữa, `request.version()` là `Integer`, body thiếu field thì nó là `null`, so sánh `<` sẽ ném `NullPointerException`. Giống soát vé mà chỉ chặn người cầm vé của chuyến **sau**, còn vé chuyến trước thì cho lên.
+- **Cách thay thế**: xung đột là khi hai số **khác nhau**. Với `Integer` thì so bằng `equals` (hoặc `Objects.equals`), không dùng `!=` (xem câu hỏi 32). Mã 409 cho ca này là bài Ngày 5; Ngày 3 chỉ cần đúng điều kiện.
+
+### 36. ✅ Sửa entity mà không `save`
+
+- **Lỗi**: [TicketService.java:99-105](../../sosoi/src/main/java/com/example/sosoi/services/TicketService.java#L99-L105) gọi setter rồi `return toTicketResponse(ticket)` ngay.
+- **Vì sao không nên**: service chưa có `@Transactional`, nên sau `findById` entity đã rời khỏi Hibernate. Setter chỉ đổi object trong RAM, database không đổi gì. Response trông như đã sửa, nhưng `version` và `updatedAt` vẫn là số cũ, và `GET` lại thì thấy dữ liệu cũ. Giống sửa bản nháp trên giấy mà không nộp lại cho văn phòng.
+- **Cách thay thế**:
+
+| Cách | Dùng khi nào |
+| --- | --- |
+| `ticketRepository.save(ticket)`, map từ kết quả `save` (như `createTicket` dòng 57) | Ngày 3, rõ ràng, dễ đọc |
+| `@Transactional` trên method, Hibernate tự ghi khi method kết thúc (dirty checking) | Khi đã học transaction (Ngày 10) |
+
+- **Cập nhật 2026-12-02**: đã gọi `ticketRepository.save(ticket)` nhưng bỏ giá trị trả về, vẫn map từ `ticket` cũ. Với tờ đã có (không phải tờ mới), `save` dùng `merge`: nó trả về một object **khác**, object đó mới có `version` tăng và `updatedAt` mới. `ticket` của anh vẫn giữ số cũ. Client nhận `version` cũ, lần PUT sau gửi số cũ đó lên thì bị báo sai version, dù không ai sửa chen. Giống nộp hồ sơ, văn phòng đóng dấu vào bản họ giữ và đưa lại anh bản có dấu, anh lại cầm bản chưa dấu đi tiếp. Sửa: giữ kết quả `save` vào biến, map từ biến đó, như `createTicket` dòng 57.
+
+### 37. ✅ Nhầm `Void` với `void`, rồi `return` một lời gọi không trả gì
+
+- **Lỗi**: [TicketService.java:112](../../sosoi/src/main/java/com/example/sosoi/services/TicketService.java#L112) `public Void deleteTicket(...)` và [dòng 117](../../sosoi/src/main/java/com/example/sosoi/services/TicketService.java#L117) `return ticketRepository.delete(ticket);`. Build báo: `incompatible types: void cannot be converted to java.lang.Void`.
+- **Vì sao không nên**: `void` (chữ thường) nghĩa là "method này không trả gì". `Void` (chữ hoa) là một **class**, chỉ dùng chỗ cần ghi một kiểu vào trong `< >`, ví dụ `ResponseEntity<Void>`. `delete(...)` là `void`, không có giá trị nào để `return`. Giống bảo shipper "giao xong thì đưa tôi biên nhận", trong khi dịch vụ đó không có biên nhận.
+- **Cách thay thế**:
+
+| Cách | Dùng khi nào |
+| --- | --- |
+| `void` + gọi `delete(...)` trên một dòng riêng, không `return` | Method service không cần trả gì |
+| `Void` | Chỉ trong generic: `ResponseEntity<Void>`, `ApiResponse<Void>` |
+
+Đây là lỗ hổng Java core: anh ghi vào danh sách của mình.
+
+### 38. ✅ Comment nói 204 không body, code trả 200 có body
+
+- **Lỗi**: [TicketController.java:87-95](../../sosoi/src/main/java/com/example/sosoi/controllers/TicketController.java#L87-L95): comment ghi "không có body, 204", code trả `ResponseEntity.ok(ApiResponse.success(null))` và chưa gọi service.
+- **Vì sao không nên**: `ok(...)` luôn ra 200, kèm body `{"status":200,"data":null,...}`. Comment và code nói hai điều khác nhau, người đọc phải đoán bên nào đúng (giống #18, #27). Giống bảng ở cửa ghi "đóng cửa" mà cửa vẫn mở.
+- **Cách thay thế**: chọn một rồi cho comment, kiểu trả về và code cùng nói một điều.
+
+| Cách | Dùng khi nào |
+| --- | --- |
+| 204, không body: `ResponseEntity<Void>`, dựng bằng method "no content" của `ResponseEntity` | Đúng quy ước REST trong roadmap; FE không cần đọc gì |
+| 200 + `ApiResponse<Void>` có `message` | Team muốn mọi response đều có envelope, kể cả DELETE |
+
+- **Cập nhật 2026-12-02**: anh chọn 200 + `ApiResponse<Void>` (lý do: sau này hầu hết response đều có `message`). Controller đã gọi service, code khớp lựa chọn. Còn lại: comment [dòng 88](../../sosoi/src/main/java/com/example/sosoi/controllers/TicketController.java#L88) vẫn ghi "không có body", và `message` hiện luôn là `null` vì chưa có cách nào trong `ApiResponse` để gán nó.
 
 ## English
 

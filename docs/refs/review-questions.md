@@ -852,3 +852,291 @@ flowchart LR
 ```
 
 </details>
+
+### 28. Comment PUT ghi ca "không có id". Nếu Postman gửi `PUT /tickets` (không có `/{id}`), request có vào được `updateTicket` không? Spring trả status gì?
+
+Docs: [Spring MVC: Request Mapping](https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-controller/ann-requestmapping.html) · Từ khoá: `405 Method Not Allowed`
+
+<details><summary>Đáp án</summary>
+
+- Không vào được. `/tickets` không khớp mẫu `/{id}`, nên Spring không bao giờ gọi `updateTicket`.
+- Đường dẫn `/tickets` có tồn tại (cho `GET` và `POST`), nhưng không có `PUT`. Spring trả **405 Method Not Allowed**.
+- Vậy "không có id" không phải ca anh tự xử lý trong code. Ca anh phải lo là "có id nhưng không có tờ đó" (404, Ngày 4), và "id không phải UUID" (400, Spring báo).
+
+Ví dụ đời thường: tới đúng toà nhà nhưng gõ cửa phòng không có số. Bảo vệ nói "ở đây không làm việc đó", chứ không phải "không tìm thấy phòng".
+
+```mermaid
+flowchart TD
+    A["PUT /tickets"] --> B{"Khớp mẫu nào?"}
+    B -->|"/tickets: chỉ có GET, POST"| C["405"]
+    D["PUT /tickets/abc"] --> E{"abc là UUID?"}
+    E -->|Không| F["400"]
+    E -->|Có| G["vào updateTicket"]
+```
+
+</details>
+
+### 29. Client gửi PUT với body không có `eat` (JSON thiếu field đó). Sau khi lưu, cột `eat` của tờ là gì: giữ giá trị cũ hay thành `null`?
+
+Docs: [MDN: PUT](https://developer.mozilla.org/en-US/docs/Web/HTTP/Methods/PUT) · Từ khoá: `PUT vs PATCH`
+
+<details><summary>Đáp án</summary>
+
+- Field thiếu trong JSON thì record nhận `null`. Nếu service gán thẳng `ticket.setEat(request.eat())` thì cột thành `null`.
+- Đúng nghĩa của **PUT**: client gửi **toàn bộ** tờ mới, thay hẳn bản cũ. Thiếu field nghĩa là "field đó rỗng".
+- Muốn "chỉ sửa field nào được gửi" thì đó là **PATCH**, phải viết thêm `if (... != null)` cho từng field. Sổ Sói đang làm PUT, nên FE phải gửi đủ cả tờ.
+- Field bắt buộc mà thiếu thì Ngày 4 sẽ chặn bằng validation (400).
+
+Ví dụ đời thường: PUT là nộp lại cả tờ đơn mới, ô nào để trống thì coi như trống. PATCH là nộp tờ "đính chính", chỉ ghi ô cần sửa.
+
+```mermaid
+flowchart LR
+    A["Body thiếu eat"] --> B["request.eat() = null"]
+    B --> C{"PUT hay PATCH?"}
+    C -->|PUT| D["setEat(null): cột rỗng"]
+    C -->|PATCH| E["bỏ qua: giữ giá trị cũ"]
+```
+
+</details>
+
+### 30. `Ticket` đã có `@Version`. Ở PUT, anh lấy tờ bằng `findById` rồi set field từ request. Nếu không gán `version` từ request vào entity, thì client gửi `version` cũ có bị chặn không?
+
+Docs: [Optimistic Locking in JPA](https://www.baeldung.com/jpa-optimistic-locking) · Từ khoá: `@Version detached entity`
+
+<details><summary>Đáp án</summary>
+
+- Không bị chặn. `findById` trả tờ với `version` **mới nhất** trong database. Hibernate so `version` của entity đó với database: luôn khớp, nên lần sửa nào cũng lọt.
+- `version` trong body chỉ có tác dụng khi anh tự so nó với `version` của tờ vừa lấy (khác nhau thì báo xung đột), hoặc đưa nó vào entity trước khi lưu.
+- Cách làm cụ thể là bài Ngày 5 (409). Ngày 3 chỉ cần biết: có `@Version` chưa đủ, phải dùng `version` client gửi lên.
+
+Ví dụ đời thường: hai người cùng sửa một file Google Docs bản in. Người thứ hai chỉ biết mình đang sửa bản cũ nếu có người so số bản in với bản đang lưu.
+
+```mermaid
+sequenceDiagram
+    participant A as Client A
+    participant B as Client B
+    participant S as Server
+    A->>S: GET (version 1)
+    B->>S: GET (version 1)
+    A->>S: PUT version 1
+    S-->>A: 200 (version 2)
+    B->>S: PUT version 1
+    S-->>B: Ngày 3: 200, ghi đè A / Ngày 5: 409
+```
+
+</details>
+
+### 31. `updateTicket` gọi setter rồi trả về luôn, không `save`. Postman gọi PUT đổi `eat` thành "phở", rồi gọi `GET /tickets/{id}`. GET thấy `eat` là gì? `version` trong response PUT có tăng không?
+
+Docs: [Spring Data JPA: Transactionality](https://docs.spring.io/spring-data/jpa/reference/jpa/transactions.html) · Từ khoá: `JPA detached entity dirty checking`
+
+<details><summary>Đáp án</summary>
+
+- `findById` chạy trong transaction riêng của repository. Xong là transaction đóng, entity thành **detached** (Hibernate không theo dõi nữa).
+- Setter chỉ đổi object trong RAM. Không ai gửi `UPDATE` xuống database.
+- Response PUT hiện "phở" (vì map từ object trong RAM), nhưng `version` và `updatedAt` **không đổi**. GET lại thì thấy món cũ.
+- Dấu hiệu dễ nhận ra: sau PUT mà `version` không tăng thì nghi ngay là chưa lưu.
+
+Ví dụ đời thường: sửa số điện thoại trong tờ photo hồ sơ, rồi đọc lại tờ photo thấy số mới. Hồ sơ gốc ở văn phòng vẫn số cũ.
+
+```mermaid
+sequenceDiagram
+    participant S as Service
+    participant H as Hibernate
+    participant D as Database
+    S->>H: findById
+    H->>D: SELECT
+    H-->>S: ticket (transaction đóng, detached)
+    S->>S: setEat("phở") chỉ trong RAM
+    S-->>S: map, trả về: trông như đã sửa
+    Note over D: vẫn món cũ, version cũ
+```
+
+</details>
+
+### 32. `version` là `Integer`. Anh đổi điều kiện thành `ticket.getVersion() != request.version()`. Test với version 1, 2, 3 đều đúng. Tới version 200 thì sao?
+
+Docs: [Java: Autoboxing](https://docs.oracle.com/javase/tutorial/java/data/autoboxing.html) · Từ khoá: `Integer cache == 127`
+
+<details><summary>Đáp án</summary>
+
+- Với `Integer` (object), `==` và `!=` so **địa chỉ object**, không so giá trị.
+- Java giữ sẵn object cho các số từ -128 tới 127, nên hai `Integer` bằng 1 thường là cùng một object: `!=` ra `false`, trông như đúng.
+- Từ 128 trở đi, mỗi lần tạo là một object mới. Hai `Integer` cùng bằng 200 nhưng khác địa chỉ: `!=` ra `true`, báo xung đột sai.
+- Dùng `equals` (hoặc `Objects.equals(a, b)` nếu một bên có thể `null`). So `<`, `>` thì Java tự mở hộp ra số, không bị lỗi này.
+- So với TypeScript: `number` luôn so theo giá trị, nên dân FE hay mắc ở đây.
+
+Ví dụ đời thường: hai tờ tiền 200 nghìn cùng mệnh giá nhưng khác số seri. Hỏi "có phải cùng một tờ không" khác với hỏi "có cùng giá trị không".
+
+```mermaid
+flowchart TD
+    A["Integer a, Integer b"] --> B{"So bằng gì?"}
+    B -->|"== / !="| C["so địa chỉ: đúng tới 127, sai từ 128"]
+    B -->|"equals"| D["so giá trị: luôn đúng"]
+```
+
+</details>
+
+### 33. Client gửi PUT mà body quên field `version`. Dòng `ticket.getVersion() < request.version()` chạy ra sao? Postman nhận status gì?
+
+Docs: [Java: Autoboxing and Unboxing](https://docs.oracle.com/javase/tutorial/java/data/autoboxing.html) · Từ khoá: `unboxing null NullPointerException`
+
+<details><summary>Đáp án</summary>
+
+- Field thiếu thì record nhận `request.version()` là `null`.
+- Phép `<` cần số thường (`int`), nên Java tự "mở hộp" `Integer` ra `int`. Mở hộp `null` thì ném `NullPointerException`.
+- Chưa có handler (Ngày 4), nên Postman nhận **500**. Đúng ra đây là lỗi của client: phải là **400** ("thiếu version").
+- Ngày 4: thêm `@NotNull` cho `version` trong `UpdateTicketRequest`, request bị chặn trước khi vào service.
+
+Ví dụ đời thường: thu ngân bấm máy tính "tiền khách đưa trừ giá" khi khách chưa đưa đồng nào. Máy báo lỗi, nhưng lỗi thật là khách chưa trả tiền.
+
+```mermaid
+flowchart LR
+    A["body thiếu version"] --> B["request.version() = null"]
+    B --> C["< cần int: mở hộp null"]
+    C --> D["NullPointerException"]
+    D --> E["Ngày 3: 500"]
+    D -.->|"Ngày 4: @NotNull"| F["400"]
+```
+
+</details>
+
+### 34. Tờ đang ở `version` 3. Client gửi PUT với `version` 3, thành công. Response trả `version` bao nhiêu? Nếu dòng cuối vẫn là `toTicketResponse(ticket)` thay vì `savedTicket` thì response trả bao nhiêu?
+
+Docs: [Spring Data JPA: Saving Entities](https://docs.spring.io/spring-data/jpa/reference/jpa/entity-persistence.html) · Từ khoá: `JPA merge returns new instance`
+
+<details><summary>Đáp án</summary>
+
+- `savedTicket`: **4**. `save` chạy trong transaction riêng. Lúc transaction kết thúc, Hibernate ghi `UPDATE ... SET version = 4 WHERE id = ? AND version = 3`, rồi tăng số trên object nó đang quản lý.
+- `ticket`: **3**. Tờ đã có (không phải tờ mới) nên `save` dùng `merge`, và `merge` trả về một object **khác**. Object `ticket` của anh không được cập nhật.
+- Client giữ số 3 rồi PUT lần nữa thì bị báo sai version, dù không ai sửa chen vào. Đó là lý do anh đổi sang `savedTicket`.
+
+Ví dụ đời thường: nộp hồ sơ, văn phòng đóng dấu vào bản họ giữ và trả lại anh bản có dấu. Bản chưa dấu trong túi anh không tự có dấu.
+
+```mermaid
+flowchart LR
+    A["ticket: version 3"] --> B["save = merge"]
+    B --> C["savedTicket: version 4"]
+    A -.->|"không đổi"| D["ticket vẫn 3"]
+    C --> E["response đúng: 4"]
+```
+
+</details>
+
+### 35. Dòng 95 so `version` rồi mới `save`. Hai request PUT cùng `version` 3 tới **cùng lúc**: cả hai đều qua được dòng 95 trước khi ai kịp lưu. Chuyện gì chặn request thứ hai?
+
+Docs: [Optimistic Locking in JPA](https://www.baeldung.com/jpa-optimistic-locking) · Từ khoá: `check-then-act race condition`
+
+<details><summary>Đáp án</summary>
+
+- Dòng 95 là kiểu "kiểm rồi mới làm" (check-then-act). Giữa lúc kiểm và lúc lưu có một khoảng trống, nên hai request có thể cùng lọt qua.
+- Lưới an toàn thật là `@Version`. Câu `UPDATE` có thêm `WHERE version = 3`. Request đầu đổi được 1 dòng, version lên 4. Request sau tìm không ra dòng nào có version 3, đổi được 0 dòng, nên Hibernate ném `ObjectOptimisticLockingFailureException`.
+- Ngày 3: client thứ hai nhận 500. Ngày 5: bắt exception đó, trả **409**.
+- Dòng 95 vẫn có ích: nó bắt sớm ca thường gặp nhất (client cầm bản cũ từ lâu) và cho ra lỗi dễ hiểu.
+
+Ví dụ đời thường: hai người cùng thấy "còn 1 vé" rồi cùng bấm mua. Màn hình kiểm cho cả hai qua, nhưng chỉ có một người được ghi vào sổ, vì quầy chỉ giao vé khi vé còn nằm đúng chỗ.
+
+```mermaid
+sequenceDiagram
+    participant A as PUT A (v3)
+    participant B as PUT B (v3)
+    participant D as Database
+    A->>A: dòng 95: 3 == 3, qua
+    B->>B: dòng 95: 3 == 3, qua
+    A->>D: UPDATE ... WHERE version = 3
+    D-->>A: 1 dòng, version 4
+    B->>D: UPDATE ... WHERE version = 3
+    D-->>B: 0 dòng: OptimisticLock exception
+```
+
+</details>
+
+### 36. PUT đổi `day` của tờ sang một ngày đã có tờ khác của cùng profile. Hôm nay code chạy ra sao? Từ Ngày 5 thì khác gì?
+
+Docs: [PostgreSQL: Unique Constraints](https://www.postgresql.org/docs/current/ddl-constraints.html#DDL-CONSTRAINTS-UNIQUE-CONSTRAINTS) · Từ khoá: `DataIntegrityViolationException 409`
+
+<details><summary>Đáp án</summary>
+
+- Hôm nay: chưa có `UNIQUE (profile_id, day)`, nên `save` thành công. Profile có **hai tờ cùng một ngày**: dữ liệu sai yêu cầu "mỗi ngày một tờ", mà không ai báo gì.
+- Ngày 5: thêm unique, Postgres từ chối, Spring ném `DataIntegrityViolationException`. Anh bắt nó và trả **409**.
+- POST cũng có ca này. PUT dễ quên hơn, vì người ta hay nghĩ "sửa thì đâu tạo thêm gì".
+
+Ví dụ đời thường: đổi lịch hẹn khám sang 9h thứ Hai, mà khung giờ đó đã có người. Phòng khám phải từ chối, không được để hai người cùng một khung giờ.
+
+```mermaid
+flowchart TD
+    A["PUT: day = ngày đã có tờ"] --> B{"Có UNIQUE (profile_id, day)?"}
+    B -->|"Ngày 3: chưa"| C["lưu được: 2 tờ 1 ngày"]
+    B -->|"Ngày 5: có"| D["DataIntegrityViolation"]
+    D --> E["409"]
+```
+
+</details>
+
+### 37. Anh viết `findById(...).orElseThrow(...)` rồi mới `delete(ticket)`. Spring Data còn có sẵn `deleteById(id)`. Với một `id` không có trong database, hai cách cho ra kết quả gì?
+
+Docs: [CrudRepository.deleteById](https://docs.spring.io/spring-data/commons/docs/current/api/org/springframework/data/repository/CrudRepository.html#deleteById(ID)) · Từ khoá: `Spring Data 3 deleteById silently ignored`
+
+<details><summary>Đáp án</summary>
+
+- `deleteById(id)` (Spring Data 3.x): không có tờ thì **im lặng bỏ qua**, không ném lỗi. Controller vẫn trả 204, client tưởng đã xoá được.
+- Cách của anh: không có tờ thì `orElseThrow` ném lỗi. Hôm nay ra 500, Ngày 4 ra 404. Client biết là `id` sai.
+- Đánh đổi: cách của anh tốn thêm một câu `SELECT`, đổi lại báo lỗi rõ ràng. Ngày 11 còn cần bước "lấy tờ ra trước" để kiểm tờ có thuộc account đang đăng nhập không.
+
+Ví dụ đời thường: nhờ người huỷ lịch hẹn số 42. Một người nói "xong" dù không có lịch số 42. Người kia tra sổ trước, nói "không có lịch số 42".
+
+```mermaid
+flowchart TD
+    A["DELETE id không tồn tại"] --> B{"Cách nào?"}
+    B -->|"deleteById"| C["bỏ qua im lặng"] --> D["204: client tưởng đã xoá"]
+    B -->|"findById + orElseThrow"| E["ném lỗi"] --> F["Ngày 3: 500 / Ngày 4: 404"]
+```
+
+</details>
+
+### 38. Khi nào dùng `void`, khi nào dùng `Void`? Vì sao `ApiResponse<void>` không viết được, còn `ApiResponse<Void>` thì được?
+
+Docs: [Java Generics: Restrictions](https://docs.oracle.com/javase/tutorial/java/generics/restrictions.html) · Từ khoá: `java void vs Void generics`
+
+<details><summary>Đáp án</summary>
+
+- `void` là từ khoá nghĩa là "không trả gì". Nó không phải một kiểu, nên không đặt được vào `< >`. Generic Java chỉ nhận class, giống `List<int>` không được mà phải là `List<Integer>`.
+- `Void` là class "giữ chỗ": dùng khi một generic bắt phải ghi kiểu, mà mình muốn nói "không có dữ liệu". Giá trị duy nhất của nó là `null`.
+- Service xoá: `void`. Controller trả 204: `ResponseEntity<Void>`.
+- So với TypeScript: TS dùng `void` được ở cả hai chỗ (`Promise<void>`). Java tách làm hai.
+
+Ví dụ đời thường: ô "Số con" trong tờ khai bắt buộc phải điền. Không có con thì ghi "0", không được bỏ trống ô.
+
+```mermaid
+flowchart LR
+    A["Không có dữ liệu trả về"] --> B{"Ở đâu?"}
+    B -->|"kiểu trả về của method"| C["void"]
+    B -->|"trong < > của generic"| D["Void (chỉ có null)"]
+```
+
+</details>
+
+### 39. Gọi `DELETE /tickets/{id}` hai lần với cùng một `id`. Lần 1 và lần 2 nhận status gì? DELETE vẫn được gọi là idempotent, vậy có mâu thuẫn không?
+
+Docs: [MDN: Idempotent](https://developer.mozilla.org/en-US/docs/Glossary/Idempotent) · Từ khoá: `DELETE idempotent 404 second call`
+
+<details><summary>Đáp án</summary>
+
+- Lần 1: tờ có, xoá được: **204**.
+- Lần 2: `findById` không thấy: hôm nay **500**, Ngày 4 là **404**.
+- Không mâu thuẫn. Idempotent nói về **trạng thái trên server**: gọi 1 lần hay 10 lần thì cuối cùng tờ đó đều không còn. Status trả về được phép khác nhau.
+- Vì vậy FE gặp 404 khi xoá thì có thể coi là "đã xoá rồi", không cần báo lỗi to.
+
+Ví dụ đời thường: bấm nút tắt đèn hai lần. Lần đầu đèn tắt, lần sau đèn đã tắt sẵn. Kết quả cuối cùng vẫn là đèn tắt.
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant S as Server
+    C->>S: DELETE /tickets/42
+    S-->>C: 204 (đã xoá)
+    C->>S: DELETE /tickets/42
+    S-->>C: 404 (Ngày 4), tờ vẫn không còn
+```
+
+</details>
