@@ -12,6 +12,7 @@ import com.example.sosoi.dto.request.CreateTicketRequest;
 import com.example.sosoi.dto.response.TicketResponse;
 import com.example.sosoi.services.TicketService;
 
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
@@ -59,5 +60,11 @@ public class TicketController {
   public ResponseEntity<ApiResponse<TicketResponse>> getTicketById(@PathVariable UUID id) {
     TicketResponse ticket = ticketService.getTicketById(id);
     return ResponseEntity.ok(ApiResponse.success(ticket));
+  }
+
+  @GetMapping
+  public ResponseEntity<ApiResponse<List<TicketResponse>>> getTickets() {
+    List<TicketResponse> tickets = ticketService.getTickets();
+    return ResponseEntity.ok(ApiResponse.success(tickets));
   }
 }

@@ -1,5 +1,6 @@
 package com.example.sosoi.services;
 
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -21,7 +22,7 @@ public class TicketService {
   private final ProfileRepository profileRepository;
 
   private TicketResponse toTicketResponse(Ticket ticket) {
-    TicketResponse ticketResponse = new TicketResponse(
+    return new TicketResponse(
         ticket.getShortDescription(),
         ticket.getEat(),
         ticket.getDrink(),
@@ -32,8 +33,6 @@ public class TicketService {
         ticket.getCreatedAt(),
         ticket.getUpdatedAt(),
         ticket.getVersion());
-
-    return ticketResponse;
   }
 
   public TicketResponse createTicket(CreateTicketRequest request) {
@@ -71,5 +70,18 @@ public class TicketService {
 
     // 3. return về data mới vừa map ở step 2
     return toTicketResponse(targetTicket);
+  }
+
+  public List<TicketResponse> getTickets() {
+    // 1. Lấy danh sách tickets trong database
+    List<Ticket> tickets = ticketRepository.findAll();
+
+    // 2. Mapping ticket thành ticketResponse
+    List<TicketResponse> listOfTicket = tickets.stream()
+        .map(this::toTicketResponse).toList(); // .map(ticket -> toTicketResponse(ticket)).toList();
+
+    // 3. Return về list of TicketResponse
+
+    return listOfTicket;
   }
 }
