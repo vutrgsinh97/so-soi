@@ -8,7 +8,7 @@ Dữ liệu sai thì API trả **400** kèm danh sách lỗi. Không thấy tờ
 
 ## Trước khi code: chốt và ghi lý do
 
-Ghi ngắn vào `docs/notes/log.md`, bằng tiếng Anh. Đây là quyết định của anh, không có đáp án đúng duy nhất.
+Nhắn gia sư trong chat trước khi code, mỗi mục một hai câu kèm lý do. Đây là quyết định của anh, không có đáp án đúng duy nhất.
 
 - [ ] Field nào **bắt buộc** khi tạo tờ, field nào được bỏ trống: `eat`, `drink`, `shortDescription`, `feeling`, `day`, `profileId`.
 - [ ] Response lỗi trông thế nào: `errorCode` gồm những giá trị gì (ví dụ cho "không thấy" và "dữ liệu sai"), danh sách lỗi từng field nằm ở đâu (`data`? field mới?).
@@ -68,10 +68,9 @@ Mỗi ca: đọc **Status** trước, rồi đọc body. Body lỗi của mọi 
 ## Tự kiểm trước khi nhờ review
 
 - [ ] `./mvnw compile` không lỗi.
-- [ ] Chạy đủ 14 ca Postman, kết quả khớp bảng. Ca nào lệch thì ghi vào `### Stuck` trong log.
+- [ ] Chạy đủ 14 ca Postman, kết quả khớp bảng. Ca nào lệch thì ghi vào tin nhắn nhờ review.
 - [ ] `git diff` đọc lại một lượt: không import thừa, comment khớp code.
 - [ ] Commit (có thể nhiều commit nhỏ, mỗi commit một message riêng).
-- [ ] Entry `log.md` cho buổi này.
 
 Xong thì nhắn: "Review Ngày 4", kèm khoảng commit (ví dụ `abc123..def456`).
 
